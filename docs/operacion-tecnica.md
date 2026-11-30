@@ -1,5 +1,10 @@
 # Operación del servicio: V20, V21, V22, V25 y V26–V30
 
+> V31–V37 incorporan visitas y agenda: el GPS también puede autorizarse en el
+> trayecto de una continuación, sin retroceder la etapa de la orden.
+> Las sesiones y tickets quedan ligados a esa visita. Ver
+> [agenda y calidad](agenda-calidad.md) para las reglas vigentes.
+
 ## Alcance
 
 - **V20**: sesiones GPS ligadas a la orden y a la versión de sesión, preferencias

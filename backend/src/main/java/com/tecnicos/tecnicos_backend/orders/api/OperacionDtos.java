@@ -16,7 +16,7 @@ public final class OperacionDtos {
     public record TecnicoPanel(String disponibilidad,long finalizados,long activos,
         List<Oferta> ofertas,List<Servicio> solicitudes) {}
     public record DetalleTecnico(long id,String categoria,String estado,String descripcion,String referencia,
-        double latitud,double longitud,String cliente,OffsetDateTime creadoEn,Integer miCalificacion) {}
+        double latitud,double longitud,String cliente,OffsetDateTime creadoEn,Integer miCalificacion,boolean enTrayecto) {}
     public record Motivo(@NotBlank(message="Describe el motivo.")
         @Size(min=5,max=500,message="Usa entre 5 y 500 caracteres.") String motivo) {}
     public record Disponibilidad(@NotNull(message="Selecciona tu disponibilidad.") Boolean disponible) {}

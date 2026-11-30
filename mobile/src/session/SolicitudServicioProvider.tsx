@@ -20,6 +20,7 @@ export interface BorradorSolicitud {
   referencia: string;
   urgencia: boolean;
   equipo?: number;
+  mantenimiento?: number;
   evidencia?: EvidenciaServicio;
 }
 
@@ -38,7 +39,7 @@ export function borradorVacio(categoria: number | null = null): BorradorSolicitu
 
 interface ContextoSolicitud {
   abierta: boolean;
-  abrir: (categoria?: number, equipo?: number) => void;
+  abrir: (categoria?: number, equipo?: number, mantenimiento?: number) => void;
   cerrar: () => void;
   borrador: BorradorSolicitud;
   cambiar: Dispatch<SetStateAction<BorradorSolicitud>>;
@@ -102,6 +103,7 @@ export function SolicitudServicioProvider({ children }: { children: ReactNode })
         longitud: Number(borrador.longitud),
         urgencia: borrador.urgencia,
         equipo: borrador.equipo,
+        mantenimiento: borrador.mantenimiento,
         evidencia: borrador.evidencia,
       });
       setResultado(r);
@@ -135,10 +137,10 @@ export function SolicitudServicioProvider({ children }: { children: ReactNode })
         recarga,
         enviar,
         cerrar,
-        abrir: (categoria, equipo) => {
+        abrir: (categoria, equipo, mantenimiento) => {
           if (bloqueo.current) return;
           if (resultado) {
-            setBorrador({ ...borradorVacio(categoria ?? null), equipo });
+            setBorrador({ ...borradorVacio(categoria ?? null), equipo, mantenimiento });
             setResultado(null);
             setPaso(0);
             setIncierto(false);
@@ -147,6 +149,7 @@ export function SolicitudServicioProvider({ children }: { children: ReactNode })
             setBorrador((b) => ({ ...b, categoria }));
           }
           if (equipo && !incierto) setBorrador(b => ({ ...b, equipo }));
+          if (!incierto) setBorrador(b => ({ ...b, mantenimiento }));
           setError('');
           setAbierta(true);
         },

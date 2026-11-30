@@ -238,7 +238,10 @@ class TecnicoControllerTest {
     }
     @Test void tecnico_sin_validar_no_acepta_ofertas_en_la_base() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                jdbc.queryForObject("SELECT orders.aceptar_oferta(-1,?)",Boolean.class,id))
+                jdbc.queryForObject("""
+                    WITH actor AS MATERIALIZED (SELECT set_config('app.usuario_id',?,true))
+                    SELECT orders.aceptar_oferta(-1,?) FROM actor
+                    """,Boolean.class,String.valueOf(id),id))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class)
                 .rootCause()
                 .hasMessageContaining("técnico");

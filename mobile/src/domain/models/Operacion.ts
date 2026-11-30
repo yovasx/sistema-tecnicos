@@ -12,6 +12,7 @@ export interface PanelTecnicoDatos {
   finalizados: number; activos: number; ofertas?: OfertaTecnico[]; solicitudes: ServicioTecnico[];
 }
 export interface DetalleTecnico {
+  enTrayecto: boolean;
   id: number; categoria: string; estado: string; descripcion: string; referencia: string;
   latitud: number; longitud: number; cliente: string | null; creadoEn: string; miCalificacion: number | null;
 }

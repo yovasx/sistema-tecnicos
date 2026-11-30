@@ -16,6 +16,8 @@ import { SolicitudesApiRepository } from './http/SolicitudesApiRepository';
 import { PerfilApiRepository } from './http/PerfilApiRepository';
 import { SecureTokenStorage } from './storage/SecureTokenStorage';
 import { WebTokenStorage } from './storage/WebTokenStorage';
+import { PlanificacionApiRepository } from './http/PlanificacionApiRepository';
+import { PlanificacionRepository } from '../domain/repositories/PlanificacionRepository';
 
 /**
  * Composition root manual: elige el storage según la plataforma y arma los
@@ -39,3 +41,4 @@ export const ordenesAdminRepository = new OrdenesAdminApiRepository();
 export const solicitudesRepository = new SolicitudesApiRepository();
 export const backofficeRepository = new BackofficeApiRepository();
 export const gestionLocalRepository = new GestionLocalApiRepository();
+export const planificacionRepository: PlanificacionRepository = new PlanificacionApiRepository();

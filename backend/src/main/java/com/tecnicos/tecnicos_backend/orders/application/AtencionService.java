@@ -42,7 +42,8 @@ public class AtencionService {
             """,(r,n)->new Evento(r.getLong("id"),r.getString("accion"),r.getString("motivo"),r.getString("actor"),
                 r.getObject("creado_en",OffsetDateTime.class)),orden);
         return jdbc.queryForObject("""
-            SELECT a.*,o.estado::text,b.estado busqueda,b.hasta,b.intento,eq.nombre_snapshot,eq.sucursal_snapshot
+            SELECT a.*,o.estado::text,b.estado busqueda,b.hasta,b.intento,eq.nombre_snapshot,eq.sucursal_snapshot,
+                geo.orden_en_trayecto(o.id) en_trayecto
             FROM orders.atenciones a JOIN orders.ordenes_servicio o ON o.id=a.orden_id
             LEFT JOIN orders.busquedas_servicio b ON b.orden_id=o.id
             LEFT JOIN orders.equipos_orden eq ON eq.orden_id=o.id WHERE o.id=?
@@ -52,7 +53,7 @@ public class AtencionService {
                 r.getObject("llegada_verificada_en",OffsetDateTime.class),r.getString("trabajo_realizado"),
                 r.getObject("entregado_en",OffsetDateTime.class),r.getString("conformidad"),r.getString("respuesta_cliente"),
                 r.getObject("proximo_mantenimiento",LocalDate.class),r.getString("evidencia_url")!=null,
-                r.getString("nombre_snapshot"),r.getString("sucursal_snapshot"),eventos),orden);
+                r.getString("nombre_snapshot"),r.getString("sucursal_snapshot"),eventos,r.getBoolean("en_trayecto")),orden);
     }
     @Transactional public String codigo(long orden) {
         auditoria.aplicarEnTransaccion();
@@ -67,6 +68,9 @@ public class AtencionService {
     }
     @Transactional public void incidencia(long orden,Accion r) {
         auditoria.aplicarEnTransaccion();
+        if(r.causa()!=null && !Set.of("repuesto","cliente","coordinacion","otra").contains(r.causa()))
+            throw new ApiException(HttpStatus.BAD_REQUEST,"CAUSA_INVALIDA","Selecciona una causa de pausa válida.");
+        jdbc.queryForObject("SELECT set_config('app.causa_pausa',?,true)",String.class,r.causa()==null?"otra":r.causa());
         jdbc.queryForObject("SELECT orders.gestionar_incidencia(?,?,?,?,?)",(rs,n)->null,
             orden,r.revision(),r.accion(),r.motivo(),r.fecha());
     }
@@ -112,8 +116,7 @@ public class AtencionService {
                 EXISTS(SELECT 1 FROM geo.zonas_cobertura z WHERE z.tecnico_id=u.id AND z.activo
                     AND ST_Covers(z.poligono::geometry,o.ubicacion_cliente::geometry)) cobertura,
                 p.disponibilidad='disponible' disponible,
-                NOT EXISTS(SELECT 1 FROM orders.ordenes_servicio a WHERE a.tecnico_id=u.id
-                    AND a.estado NOT IN ('finalizado','cancelado')) sin_servicio,
+                orders.tecnico_sin_ocupacion(u.id) sin_servicio,
                 CASE WHEN ub.actualizado_en>clock_timestamp()-interval '30 seconds'
                     THEN ST_Distance(ub.punto,o.ubicacion_cliente) END distancia,
                 coalesce(ir.indice_general,50) reputacion,

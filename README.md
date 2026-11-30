@@ -14,6 +14,21 @@ navegación ni se usa en los flujos nuevos.
 
 ## Estado actual
 
+### Agenda y calidad operativa
+
+La evolución actual separa **orden responsable** de **visita activa**: las pausas
+y las entregas pendientes de conformidad no inmovilizan al técnico. Incluye
+agenda con prevención de cruces, horarios laborales, propuestas confirmadas por
+el técnico, diagnóstico estructurado, correcciones con entregas versionadas,
+informe descargable e imprimible y mantenimiento preventivo con recordatorios internos.
+
+- [Instalación y actualización en tu laptop](docs/instalacion-laptop.md).
+- [Reglas, estados, API y trazabilidad](docs/agenda-calidad.md).
+- [Protocolo de validación con usuarios y defensa](docs/validacion-usuarios.md).
+
+La validación con personas sigue pendiente: las pruebas automatizadas no se
+presentan como entrevistas ni resultados de usabilidad.
+
 Implementado y verificable de punta a punta:
 
 - Registro e inicio de sesión (contraseña, Google opcional y recuperación por
@@ -47,9 +62,21 @@ Requisitos: **Docker Desktop** con Compose v2 e Internet en la primera
 construcción. No hace falta instalar Java, Gradle, Node, npm ni PostgreSQL.
 
 ```powershell
+git clone https://github.com/yovasx/sistema-tecnicos.git
+cd sistema-tecnicos
 docker compose up -d
 docker compose ps
 ```
+
+Si ya tienes una copia limpia en `main`, actualiza sin borrar los volúmenes:
+
+```powershell
+git pull --ff-only origin main
+docker compose up -d --build --wait --wait-timeout 300
+```
+
+Si Git detecta cambios locales, consérvalos o clona en otra carpeta. No uses
+reset ni `down -v` para conseguir una actualización.
 
 La primera ejecución compila la API con el wrapper de Gradle dentro de Java 21
 y la web con `npm ci` dentro de Node 22; puede tardar varios minutos. Las
@@ -172,6 +199,8 @@ en migraciones nuevas y **nunca** se edita una aplicada.
   solicitudes, perfil, seguimiento GPS, operación y cobertura.
 - V26–V30: búsqueda/atención, equipos y sucursales, consistencia, notificaciones
   tipadas e integridad operativa.
+- V31–V37: intentos auditables, visitas y capacidad, agenda sin superposición,
+  diagnóstico, subsanación, informes, mantenimiento y métricas con muestras.
 
 Esquemas: `identity`, `orders`, `geo`, `billing`, `chat`, `reputation`,
 `admin_svc`, `notification`. Las tablas y columnas están en español y las
@@ -209,6 +238,9 @@ npm run verificar:gps
 `EXPO_PUBLIC_API_URL` es obligatorio: `http://localhost:9080` en web/iOS,
 `http://10.0.2.2:9080` en emulador Android e IP LAN en un teléfono físico.
 No hay lint ni tests unitarios de UI.
+Hay recorridos web con Playwright (`npm run verificar:web`) para coordinación,
+cliente y técnico. Solo deben ejecutarse en una demo aislada, con
+`FIXLY_E2E_DEMO=1`; crean solicitudes de prueba. Ver la guía de laptop.
 
 ## Verificación
 

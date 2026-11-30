@@ -78,7 +78,7 @@ export function SeguimientoGpsProvider({ children }: { children: ReactNode }) {
       consulta = true;
       try {
         const d = await operacionRepository.detalle(sesion.orden);
-        if (vigente && (d.estado !== 'en_camino' || Date.parse(sesion.expiraEn) <= Date.now())) await detener();
+        if (vigente && (!d.enTrayecto || Date.parse(sesion.expiraEn) <= Date.now())) await detener();
         if (vigente && sesion.segundoPlano && !await recuperarSegundoPlano(usuario!.id)) await detener();
       } catch { if (vigente) setMensaje('No pudimos validar el servicio. El servidor controla la vigencia de cada reporte.'); }
       finally { consulta = false; }

@@ -62,12 +62,12 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
         <Texto>{d.descripcion}</Texto><Texto>{d.referencia}</Texto>
         <Texto variante="caption">Información privada del servicio asignado.</Texto>
       </Tarjeta>
-      <SeguimientoClienteTecnico orden={id} latitud={d.latitud} longitud={d.longitud} estadoOrden={d.estado} />
+      <SeguimientoClienteTecnico orden={id} latitud={d.latitud} longitud={d.longitud} estadoOrden={d.enTrayecto ? 'en_camino' : d.estado} />
       <AtencionLocal orden={id} modo="tecnico" onCambio={c.actualizar} onEdicion={setEdicionAtencion}
         bloqueado={ocupado || gps.ocupado || edicionOperacion || edicionCalificacion || edicionReclamo || !!accion || !!confirmarGps} />
       {['finalizado', 'cancelado'].includes(d.estado) ? <ReclamosServicio orden={id} onEdicion={setEdicionReclamo}
         bloqueado={edicionAtencion || edicionOperacion || edicionCalificacion} /> : null}
-      {d.estado === 'en_camino' ? <Tarjeta style={{ gap: 12 }}>
+      {d.enTrayecto ? <Tarjeta style={{ gap: 12 }}>
         <Texto variante="subtitulo">Compartir mi ubicación con el cliente</Texto>
         <Texto>{gps.mensaje || 'El GPS está desactivado. Se requiere tu autorización para este trayecto.'}</Texto>
         {gps.ultimoEnvio ? <Texto variante="caption">Último envío: {fechaHoraBolivia(gps.ultimoEnvio)}</Texto> : null}

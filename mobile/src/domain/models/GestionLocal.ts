@@ -2,7 +2,7 @@ import { EvidenciaServicio } from './SolicitudServicio';
 
 export interface EventoAtencion { id: number; accion: string; motivo: string; actor: string | null; creadoEn: string }
 export interface Atencion {
-  orden: number; revision: number; estado: string;
+  orden: number; revision: number; estado: string; enTrayecto: boolean;
   busqueda: 'buscando' | 'sin_disponibilidad' | 'asignada' | 'cancelada' | null;
   busquedaHasta: string | null; intento: number; pausaMotivo: string | null; reanudarEn: string | null;
   incidencia: string | null; llegadaVerificadaEn: string | null; trabajoRealizado: string | null;
@@ -27,6 +27,14 @@ export interface PanelCoordinacion {
     cotizacionesRespondidas: number; cotizacionesAceptadas: number; disputas: number; cerradas: number;
   };
   pendientes: { orden: number; categoria: string; estado: string; motivo: string; creadoEn: string }[];
+  totalPendientes: number; pagina: number;
+  operativos: {
+    sinAsignarMas24h: number; visitasConHorarioYLlegada: number; visitasEnFranja: number;
+    visitasConDuracion: number; minutosAtencion: number | null;
+    entregasRevisadas: number; entregasObservadas: number; ordenesConCorreccion: number;
+  };
+  esperas: { causa: string; casos: number; minutos: number }[];
+  cierres: { resultado: string; casos: number }[];
 }
 export interface Candidato {
   tecnico: number; nombre: string; especialidad: string; cobertura: boolean; disponible: boolean;
