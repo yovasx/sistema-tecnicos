@@ -35,6 +35,7 @@ import { useResponsive } from '../../theme/responsive';
 import { colores, espacio } from '../../theme/tokens';
 import { iconoCategoria } from '../publico/categorias';
 import { estadoServicio } from './estadosServicio';
+import { AgendaContenido } from '../servicios/AgendaScreen';
 
 interface Lista {
   filas: FilaServicio[];
@@ -81,6 +82,7 @@ export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
   const [descargando, setDescargando] = useState(false);
   const [errorEvidencia, setErrorEvidencia] = useState('');
   const [interaccionDetalle, setInteraccionDetalle] = useState(false);
+  const [agenda, setAgenda] = useState(false);
 
   const cargar = useCallback(
     async (pagina: number, modo: 'inicial' | 'mas' | 'refresco') => {
@@ -257,6 +259,8 @@ export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
             <BotonPrimario titulo="Solicitar un servicio" onPress={() => abrir()} />
           ) : null}
 
+          <BotonPrimario titulo={agenda ? 'Ocultar agenda' : 'Ver agenda de mis visitas'} variante="secundario" onPress={() => setAgenda(v => !v)} />
+          {agenda ? <AgendaContenido /> : null}
           {lista.cargando ? <ActivityIndicator color={colores.marca} /> : null}
           {lista.error ? (
             <>
@@ -382,7 +386,7 @@ function DetalleServicioVista({
         derecha={<Chip texto={estado.texto} tono={estado.tono} />}
       />
       <SeguimientoServicio key={`seguimiento-${detalle.id}`} orden={detalle.id}
-        latitud={detalle.latitud} longitud={detalle.longitud} estadoOrden={detalle.estado} />
+        latitud={detalle.latitud} longitud={detalle.longitud} estadoOrden={detalle.enTrayecto ? 'en_camino' : detalle.estado} />
       <AtencionLocal orden={detalle.id} modo="cliente" onCambio={onActualizar} onEdicion={setEditandoAtencion}
         bloqueado={editandoOperacion || editandoCalificacion || cancelando || editandoReclamo} />
       {['finalizado', 'cancelado'].includes(detalle.estado) && detalle.tecnico ? <ReclamosServicio orden={detalle.id}
@@ -390,7 +394,7 @@ function DetalleServicioVista({
       {detalle.estado === 'finalizado' && detalle.tecnico ? <CalificarServicio key={`calificacion-${detalle.id}`}
         orden={detalle.id} actual={detalle.miCalificacion} onGuardada={onActualizar}
         onEdicion={setEditandoCalificacion} bloqueado={editandoOperacion} /> : null}
-      {detalle.estado === 'solicitado' ? <CancelarSolicitud orden={detalle.id} onCambio={onActualizar} onEdicion={setCancelando} /> : null}
+      {detalle.estado === 'solicitado' && !detalle.tecnico ? <CancelarSolicitud orden={detalle.id} onCambio={onActualizar} onEdicion={setCancelando} /> : null}
       {detalle.asignadoEn || detalle.tecnico || ['en_camino', 'en_diagnostico', 'en_reparacion', 'finalizado'].includes(detalle.estado)
         ? <OperacionDelServicio orden={detalle.id} tecnico={false} estado={detalle.estado} onCambio={onActualizar}
           onEdicion={setEditandoOperacion} bloqueado={editandoCalificacion || editandoAtencion || editandoReclamo} /> : null}

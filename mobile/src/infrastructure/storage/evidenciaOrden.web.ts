@@ -9,9 +9,10 @@ export async function descargarEvidenciaOrden(
   id: number,
   extension: string | null,
   ruta = `/api/ordenes/${id}/evidencia`,
+  nombre = `evidencia-${id}.${extension ?? 'bin'}`,
 ): Promise<void> {
   const r = await apiClient.get<Blob>(ruta, {
     responseType: 'blob',
   });
-  guardarDescarga(r.data, `evidencia-${id}.${extension ?? 'bin'}`);
+  guardarDescarga(r.data, nombre);
 }

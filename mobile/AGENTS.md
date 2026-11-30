@@ -25,6 +25,11 @@ No uses `npx expo lint`: no hay ESLint instalado ni configuración.
 
 ## Arquitectura
 
+- V31–V37: `AgendaScreen`/`AgendaContenido` ofrecen agenda por rol; en móvil se abren desde Servicios/Panel sin añadir una barra de seis pestañas. `GestionServicio` se integra en `AtencionLocal` con diagnóstico, corrección, versiones e informes; `MantenimientosCliente` se abre en Equipos. Modelos/puerto/adaptador bajo `Planificacion`. `CampoFecha.web` usa controles de fecha/hora del navegador; nativo conserva selectores sin dependencia adicional. No enviar filtros incompletos automáticamente.
+- Responsabilidad no equivale a ocupación: varias órdenes pendientes, una visita activa. Una reserva confirmada no es trayecto. Usar `enTrayecto` del backend para GPS de continuaciones, no solo el estado global. No habilitar reparación/entrega en un trayecto ni desbloquear acciones ignorando la agenda.
+- Informes HTML descargados autenticadamente, imprimibles y versionados, no facturas ni firma digital. La solicitud desde mantenimiento conserva `mantenimiento` y `equipo` en borrador/huella; no cambiar origen/equipo durante un envío incierto.
+- `npm run verificar:web` usa Playwright y requiere `FIXLY_E2E_DEMO=1`, Node y Chromium; solo sobre proyecto Docker demo aislado. Crea y cierra solicitudes; no ejecutar con datos reales. CI guarda trazas/informes. No afirmar validación nativa o con usuarios a partir de estas pruebas.
+
 - Entrypoint `index.ts` → `App.tsx` con `registerRootComponent`. **No es Expo Router**: no hay `app/` ni dependencia `expo-router`.
 - Navegación real: `@react-navigation/native` + `native-stack` + `bottom-tabs`; `src/navigation/RootNavigator.tsx` elige tabs por rol y por perfil de cliente (`persona` | `empresa`).
 - Estado global de sesión: `src/session/SesionProvider.tsx` + `useSesion()`; restaura con el token del storage y `GET /api/auth/me`. `apiClient` manda `Authorization: Bearer` y ante 401 cierra sesión (excepto en `/login` y `/registro`, donde el 401/409 es del formulario).

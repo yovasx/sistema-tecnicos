@@ -58,9 +58,11 @@ public class OperacionService {
               AND EXISTS(SELECT 1 FROM identity.tecnico_especialidades e WHERE e.tecnico_id=? AND e.categoria_id=o.categoria_id)
               AND EXISTS(SELECT 1 FROM geo.zonas_cobertura z WHERE z.tecnico_id=? AND z.activo
                 AND ST_Covers(z.poligono::geometry,o.ubicacion_cliente::geometry))
-              AND ?='disponible' AND ?=0 ORDER BY o.tarifa_urgencia DESC,o.creado_en,o.id LIMIT 30
+               AND ?='disponible' AND orders.tecnico_sin_ocupacion(?)
+               AND NOT EXISTS(SELECT 1 FROM orders.visitas v WHERE v.orden_id=o.id AND v.estado IN ('propuesta','programada'))
+               ORDER BY o.tarifa_urgencia DESC,o.creado_en,o.id LIMIT 30
             """,(r,n)->new Servicio(r.getLong("id"),r.getString("categoria"),r.getString("estado"),
-                r.getBoolean("tarifa_urgencia"),r.getObject("creado_en",OffsetDateTime.class)),id,id,id,disponibilidad,activos);
+                r.getBoolean("tarifa_urgencia"),r.getObject("creado_en",OffsetDateTime.class)),id,id,id,disponibilidad,id);
         return new TecnicoPanel(disponibilidad,finalizados,activos,ofertas,candidatos);
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -79,7 +81,7 @@ public class OperacionService {
     public DetalleTecnico detalle(long tecnico,long orden) {
         habilitado(tecnico);
         var lista=jdbc.query("""
-            SELECT o.*,c.nombre categoria,ST_Y(o.ubicacion_cliente::geometry) latitud,ST_X(o.ubicacion_cliente::geometry) longitud,
+            SELECT o.*,geo.orden_en_trayecto(o.id) en_trayecto,c.nombre categoria,ST_Y(o.ubicacion_cliente::geometry) latitud,ST_X(o.ubicacion_cliente::geometry) longitud,
               CASE WHEN u.eliminado_en IS NULL THEN concat_ws(' ',u.nombre,u.apellido) END cliente,
               cal.puntaje::int mi_calificacion
             FROM orders.ordenes_servicio o JOIN orders.categorias_servicio c ON c.id=o.categoria_id
@@ -88,7 +90,7 @@ public class OperacionService {
             WHERE o.id=? AND o.tecnico_id=?
             """,(r,n)->new DetalleTecnico(r.getLong("id"),r.getString("categoria"),r.getString("estado"),
                 r.getString("descripcion_falla"),r.getString("direccion_referencia"),r.getDouble("latitud"),r.getDouble("longitud"),
-                r.getString("cliente"),r.getObject("creado_en",OffsetDateTime.class),r.getObject("mi_calificacion",Integer.class)),
+                r.getString("cliente"),r.getObject("creado_en",OffsetDateTime.class),r.getObject("mi_calificacion",Integer.class),r.getBoolean("en_trayecto")),
             tecnico,orden,tecnico);
         if(lista.isEmpty()) throw ausente();
         return lista.getFirst();

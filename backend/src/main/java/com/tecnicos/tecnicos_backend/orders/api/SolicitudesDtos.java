@@ -39,5 +39,5 @@ public final class SolicitudesDtos {
                           String motivoCancelacion, OffsetDateTime canceladoEn,
                           Integer miCalificacion,
                           /** Técnicos a los que se envió la solicitud y cuántos siguen pendientes. */
-                          int ofertasEnviadas, int ofertasPendientes) {}
+                          int ofertasEnviadas, int ofertasPendientes,boolean enTrayecto) {}
 }

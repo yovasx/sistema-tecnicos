@@ -19,8 +19,8 @@ export class GestionLocalApiRepository implements GestionLocalRepository {
     catch (e) { throw traducirError(e); }
   }
   llegada(orden: number, codigo: string) { return this.post(`${this.ruta(orden)}/llegada`, { codigo }); }
-  incidencia(orden: number, revision: number, accion: string, motivo: string, fecha?: string) {
-    return this.post(`${this.ruta(orden)}/incidencia`, { revision, accion, motivo, fecha });
+  incidencia(orden: number, revision: number, accion: string, motivo: string, fecha?: string, causa?: string) {
+    return this.post(`${this.ruta(orden)}/incidencia`, { revision, accion, motivo, fecha, causa });
   }
   resolver(orden: number, revision: number, accion: string, motivo: string, fecha?: string) {
     return this.post(`/api/admin/operacion/${orden}/resolver`, { revision, accion, motivo, fecha });
@@ -54,6 +54,8 @@ export class GestionLocalApiRepository implements GestionLocalRepository {
     catch (e) { throw traducirError(e); }
   }
   historialEquipo(id: number) { return this.get<HistorialEquipo[]>(`/api/equipos/${id}/historial`); }
-  panel() { return this.get<PanelCoordinacion>('/api/admin/operacion'); }
+  panel(pagina = 0, estado = '', busqueda = '') {
+    return this.get<PanelCoordinacion>(`/api/admin/operacion?pagina=${pagina}&estado=${encodeURIComponent(estado)}&busqueda=${encodeURIComponent(busqueda)}`);
+  }
   candidatos(orden: number) { return this.get<Candidato[]>(`/api/admin/operacion/${orden}/candidatos`); }
 }

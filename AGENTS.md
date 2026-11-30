@@ -12,6 +12,17 @@ Dos proyectos independientes, sin workspace raíz. Los comandos Java/npm se ejec
 
 ## Backend
 
+### Evolución vigente V31–V37
+
+- Ver `docs/agenda-calidad.md` y `docs/instalacion-laptop.md`. Una orden conserva responsable; una visita representa ocupación. Las reglas históricas de «ninguna otra orden abierta» de V21/V26 ya no rigen capacidad: usar `orders.tecnico_sin_ocupacion` y la agenda. No liberar un técnico al cerrar otra orden si conserva una visita activa.
+- `orders.visitas` tiene una activa por técnico y una pendiente por orden; reservas GiST con margen. Proponer no asigna; aceptar reserva asigna sin trayecto (`solicitado`); iniciar explícitamente habilita viaje. Las continuaciones no retroceden la etapa de la orden. Horarios sin seeds inventados y auditoría en `orders.auditoria_agenda`. Funciones `proponer_visita`, `gestionar_visita`, `guardar_horario`, `guardar_configuracion`; perfil → orden → atención/visita para serialización.
+- Despacho: 18 destinatarios por intento, tres intentos; `orders.envios_asignacion` conserva cada envío. Vencidas pueden reconsiderarse en otro intento tras 15 min; rechazadas no se reenvían automáticamente. El panel usa la misma aceptación y no renueva una oferta vencida/rechazada.
+- `Planificacion{Controller,Service}` expone agenda propia, gestión ampliada por participante, diagnóstico, corrección, cierre estructurado, informes HTML privados y mantenimiento. `orders.entregas` conserva versiones y evidencia; autorizar corrección no borra las anteriores ni agrega costos. No cancelar trabajo entregado para eludir conformidad.
+- `geo.orden_en_trayecto` decide seguimiento por visita y pausa. Sesiones/tickets guardan `visita_id`; retirar posiciones al salir del trayecto. No usar solamente `o.estado='en_camino'` para las continuaciones ni exponer GPS en agenda/admin.
+- Informes: texto escapado y contenido persistido por revisión, sin firma digital ni factura ficticia. Mantenimiento: recomendación por equipo tras finalizar, recordatorio interno idempotente, solicitud posterior vinculada en la transacción y huella de idempotencia. No crear órdenes automáticamente.
+- Indicadores: cola paginada con filtros, muestras de visitas/entregas, esperas por causa y respuestas históricas en `billing.respuestas_cotizacion`. No reconstruir tiempos o respuestas anteriores inexistentes. No editar V31–V37 aplicadas; agregar la siguiente migración.
+- `PlanificacionTest` cubre capacidad, reservas concurrentes, subsanación, privacidad, informes y mantenimiento. CI ejecuta también Playwright en web demo aislada. La validación con usuarios reales sigue pendiente; protocolo en `docs/validacion-usuarios.md`.
+
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.desarrollo.yml up -d postgres  # publica 127.0.0.1:5432 para bootRun/psql
 cd backend

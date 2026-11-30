@@ -76,7 +76,8 @@ function ContenidoDesktop({ secciones, etiqueta }: DesktopShellProps) {
                 <Texto variante="caption" style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 }}>{s.grupo.toUpperCase()}</Texto> : null}
               <Pressable
                 key={s.clave}
-                accessibilityRole="button"
+                 accessibilityRole="button"
+                 accessibilityLabel={s.titulo}
                 onPress={() => navegar(s.clave)}
                 accessibilityState={{ selected: esActiva }}
                 aria-current={esActiva ? 'page' : undefined}

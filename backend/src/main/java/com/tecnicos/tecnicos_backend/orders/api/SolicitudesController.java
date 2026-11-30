@@ -21,11 +21,12 @@ public class SolicitudesController {
             @RequestParam int categoria, @RequestParam String descripcion,
             @RequestParam double latitud,@RequestParam double longitud,
             @RequestParam String referencia,@RequestParam boolean urgencia,
-            @RequestParam(required=false) MultipartFile[] evidencia,@RequestParam(required=false) Long equipo) throws IOException {
+            @RequestParam(required=false) MultipartFile[] evidencia,@RequestParam(required=false) Long equipo,
+            @RequestParam(required=false) Long mantenimiento) throws IOException {
         if(evidencia!=null && evidencia.length>1) throw new com.tecnicos.tecnicos_backend.shared.web.ApiException(
             HttpStatus.BAD_REQUEST,"ARCHIVO_NO_PERMITIDO","Adjuntá una sola evidencia.");
         var r=solicitudes.crear(clave,categoria,descripcion,latitud,longitud,referencia,urgencia,
-            evidencia==null || evidencia.length==0?null:evidencia[0],equipo);
+            evidencia==null || evidencia.length==0?null:evidencia[0],equipo,mantenimiento);
         return ResponseEntity.status(r.creada()?HttpStatus.CREATED:HttpStatus.OK)
             .cacheControl(CacheControl.noStore()).body(r);
     }

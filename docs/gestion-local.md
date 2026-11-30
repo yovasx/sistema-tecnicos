@@ -1,5 +1,10 @@
 # Gestión local de servicios técnicos
 
+> Este documento describe la base V26–V30. La evolución vigente está en
+> [agenda y calidad](agenda-calidad.md): reemplaza la restricción de una sola
+> orden abierta por una sola visita activa, añade reservas, entregas versionadas
+> y correcciones. No utilizar las reglas históricas de capacidad como reglas actuales.
+
 Este documento describe el alcance implementado en V26–V30: **una sola empresa
 prestadora** que atiende pedidos de clientes particulares y empresariales, con
 personal técnico incorporado por coordinación. No es un marketplace abierto: no
@@ -258,7 +263,8 @@ npm run verificar:lenguaje
 npm run verificar:gps
 ```
 
-Suite actual: **313 pruebas en 41 suites, 0 fallos** (Postgres real).
+La entrega V26–V30 se verificó con **313 pruebas en 41 suites, 0 fallos** (Postgres real).
+La verificación de la evolución posterior se documenta en `agenda-calidad.md`.
 
 `AtencionLocalTest` cubre alta técnica cerrada, doble aceptación, carreras entre
 dos aceptaciones, disponibilidad/cobertura/vencimiento, código de llegada,

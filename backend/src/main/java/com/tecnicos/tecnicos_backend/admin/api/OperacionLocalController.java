@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.*;
 public class OperacionLocalController {
     private final OperacionLocalService servicio;
     public OperacionLocalController(OperacionLocalService servicio) { this.servicio=servicio; }
-    @GetMapping public ResponseEntity<?> panel() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.panel());
+    @GetMapping public ResponseEntity<?> panel(@RequestParam(defaultValue="0") int pagina,
+        @RequestParam(defaultValue="") String estado,@RequestParam(defaultValue="") String busqueda) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.panel(pagina,estado,busqueda));
     }
 }

@@ -36,7 +36,7 @@ public class SolicitudesService {
 
     @Transactional(rollbackFor=IOException.class)
     public CrearResultado crear(String clave,int categoria,String descripcion,double latitud,double longitud,
-                                 String referencia,boolean urgencia,MultipartFile evidencia,Long equipo) throws IOException {
+                                 String referencia,boolean urgencia,MultipartFile evidencia,Long equipo,Long mantenimiento) throws IOException {
         auditoria.aplicarEnTransaccion();
         UUID uuid;
         try {
@@ -54,8 +54,9 @@ public class SolicitudesService {
             try(var entrada=evidencia.getInputStream()) { hashArchivo=hash(entrada); }
             hashArchivo+=extension(evidencia.getOriginalFilename());
         }
-        String huella=hash(new ByteArrayInputStream(json.writeValueAsString(new Datos(categoria,descripcion.trim(),
-            latitud,longitud,referencia.trim(),urgencia,hashArchivo,equipo)).getBytes(StandardCharsets.UTF_8)));
+        String contenido=json.writeValueAsString(new Datos(categoria,descripcion.trim(),latitud,longitud,referencia.trim(),urgencia,hashArchivo,equipo));
+        if(mantenimiento!=null) contenido+="|mantenimiento:"+mantenimiento;
+        String huella=hash(new ByteArrayInputStream(contenido.getBytes(StandardCharsets.UTF_8)));
         String url=evidencia==null?null:almacen.guardar(evidencia.getOriginalFilename(),evidencia.getInputStream());
         // Registrar antes de SQL: un rollback también elimina el archivo recién creado.
         final boolean[] conservar={false};
@@ -69,6 +70,7 @@ public class SolicitudesService {
             uuid.toString(),huella,categoria,descripcion.trim(),latitud,longitud,referencia.trim(),urgencia,url);
         conservar[0]=Objects.requireNonNull(r).creada();
         if(equipo!=null) jdbc.queryForObject("SELECT orders.vincular_equipo(?,?)",(rs,n)->null,r.id(),equipo);
+        if(mantenimiento!=null) jdbc.queryForObject("SELECT orders.vincular_mantenimiento(?,?)",(rs,n)->null,r.id(),mantenimiento);
         // Un reintento puede corresponder a una orden que ya avanzó: devolver su estado real.
         String estado=jdbc.queryForObject("SELECT estado::text FROM orders.ordenes_servicio WHERE id=?",String.class,r.id());
         // Despacho real del match dentro de la misma transacción. Es idempotente:
@@ -107,7 +109,7 @@ public class SolicitudesService {
     @Transactional(readOnly=true)
     public Detalle detalle(long cliente,long id) {
         var filas=jdbc.query("""
-            SELECT o.*,c.nombre AS categoria,ST_Y(o.ubicacion_cliente::geometry) AS latitud,
+            SELECT o.*,geo.orden_en_trayecto(o.id) en_trayecto,c.nombre AS categoria,ST_Y(o.ubicacion_cliente::geometry) AS latitud,
                 ST_X(o.ubicacion_cliente::geometry) AS longitud,
                 CASE WHEN t.eliminado_en IS NULL THEN NULLIF(concat_ws(' ',t.nombre,t.apellido),'') END AS tecnico,
                 cal.puntaje AS mi_calificacion,
@@ -125,7 +127,7 @@ public class SolicitudesService {
                 fecha(r,"creado_en"),fecha(r,"asignado_en"),fecha(r,"llegada_estimada_en"),fecha(r,"llegada_en"),
                 fecha(r,"finalizado_en"),r.getString("tecnico"),r.getString("motivo_cancelacion"),fecha(r,"cancelado_en"),
                 r.getObject("mi_calificacion",Integer.class),
-                r.getInt("ofertas_enviadas"),r.getInt("ofertas_pendientes")),cliente,id,cliente);
+                r.getInt("ofertas_enviadas"),r.getInt("ofertas_pendientes"),r.getBoolean("en_trayecto")),cliente,id,cliente);
         if(filas.isEmpty()) throw noEncontrada();
         return filas.getFirst();
     }

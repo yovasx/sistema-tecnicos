@@ -16,6 +16,7 @@ public class DespachoProgramado {
     @Scheduled(fixedDelayString="${app.despacho.intervalo-ms:15000}", initialDelay=60000)
     @Transactional
     public void despachar() {
+        jdbc.queryForObject("SELECT orders.mantener_agenda()", (rs,n)->null);
         jdbc.queryForObject("SELECT orders.mantener_ofertas()", Integer.class);
     }
 }

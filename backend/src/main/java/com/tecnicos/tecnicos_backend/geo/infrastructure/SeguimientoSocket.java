@@ -99,7 +99,7 @@ public class SeguimientoSocket extends TextWebSocketHandler implements WebSocket
                 SELECT 1 FROM identity.usuarios u WHERE u.id=s.cliente_id AND u.activo
                     AND u.eliminado_en IS NULL AND u.version_sesion=s.version_sesion)
                 OR NOT EXISTS(SELECT 1 FROM orders.ordenes_servicio o
-                    WHERE o.id=s.orden_id AND o.cliente_id=s.cliente_id AND o.estado='en_camino'))
+                    WHERE o.id=s.orden_id AND o.cliente_id=s.cliente_id AND geo.orden_en_trayecto(o.id)))
             """);
         jdbc.update("""
             DELETE FROM geo.ubicacion_actual g WHERE g.orden_id IS NOT NULL AND NOT EXISTS(
@@ -109,7 +109,7 @@ public class SeguimientoSocket extends TextWebSocketHandler implements WebSocket
         jdbc.update("""
             DELETE FROM geo.ubicacion_actual g WHERE g.orden_id IS NOT NULL AND NOT EXISTS(
                 SELECT 1 FROM orders.ordenes_servicio o JOIN identity.usuarios u ON u.id=o.tecnico_id
-                WHERE o.id=g.orden_id AND o.tecnico_id=g.tecnico_id AND o.estado='en_camino'
+                WHERE o.id=g.orden_id AND o.tecnico_id=g.tecnico_id AND geo.orden_en_trayecto(o.id)
                     AND u.activo AND u.eliminado_en IS NULL)
             """);
         jdbc.update("""
@@ -119,7 +119,7 @@ public class SeguimientoSocket extends TextWebSocketHandler implements WebSocket
                 JOIN identity.usuarios u ON u.id=s.cliente_id AND u.activo AND u.eliminado_en IS NULL
                     AND u.version_sesion=s.version_sesion
                 WHERE s.id=g.sesion_id AND s.orden_id=g.orden_id AND s.cerrada_en IS NULL
-                    AND s.expira_en>clock_timestamp() AND o.estado='en_camino')
+                    AND s.expira_en>clock_timestamp() AND geo.orden_en_trayecto(o.id))
             """);
         jdbc.update("DELETE FROM identity.tickets_seguimiento WHERE expira_en<clock_timestamp()");
         jdbc.queryForObject("SELECT geo.purgar_ubicaciones(30)",Long.class);

@@ -15,6 +15,7 @@ import { ServicioTecnicoDetalle } from './ServicioTecnicoDetalle';
 import { fechaHoraBolivia } from '../../ui/formato';
 import { colores } from '../../theme/tokens';
 import { useActualizacionVisible } from '../useActualizacionVisible';
+import { AgendaContenido } from '../servicios/AgendaScreen';
 
 export function distanciaLegible(metros: number | null) {
   if (metros === null || !Number.isFinite(metros)) return 'Distancia por confirmar';
@@ -27,6 +28,7 @@ export function PanelTecnico() {
   const [aceptar, setAceptar] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  const [agenda, setAgenda] = useState(false);
   const bloqueo = useRef(false);
   useActualizacionVisible(c.actualizar, ocupado || c.cargando || aceptar !== null || seleccionada !== null);
 
@@ -65,6 +67,9 @@ export function PanelTecnico() {
   return <MarcoContenido>
     <Encabezado titulo="Atenciones de la empresa"
       subtitulo="Solicitudes compatibles con tu especialidad, zona y disponibilidad. Las ofertas se actualizan mientras esta pantalla está visible." />
+    <BotonPrimario titulo={agenda ? 'Ocultar agenda' : 'Abrir mi agenda de visitas'} variante="secundario"
+      deshabilitado={ocupado || aceptar !== null} onPress={() => setAgenda(v => !v)} />
+    {agenda ? <AgendaContenido /> : null}
     {c.error || error ? <Aviso tono="peligro">{c.error || error}</Aviso> : null}
     <BotonPrimario titulo="Actualizar solicitudes" variante="secundario"
       deshabilitado={ocupado || c.cargando} onPress={c.actualizar} />
@@ -80,9 +85,10 @@ export function PanelTecnico() {
         </View>
         <Texto>{datos.activos} servicios activos · {datos.finalizados} finalizados</Texto>
         <BotonPrimario titulo={datos.disponibilidad === 'disponible' ? 'Ponerme fuera de servicio' : 'Ponerme disponible'}
-          deshabilitado={ocupado || c.cargando || datos.activos > 0}
+          deshabilitado={ocupado || c.cargando || datos.disponibilidad === 'ocupado'}
           onPress={() => void operar(() => operacionRepository.disponibilidad(datos.disponibilidad !== 'disponible'))} />
-        {datos.activos > 0 ? <Texto>Abre Servicios para continuar tu orden activa. No puedes aceptar otra mientras esté abierta.</Texto> : null}
+        {datos.activos > 0 ? <Texto>Tienes {datos.activos} órdenes bajo tu responsabilidad.
+          Las pausadas o entregadas no te ocupan; solo puedes ejecutar una visita a la vez y debes respetar la agenda.</Texto> : null}
         {datos.disponibilidad !== 'disponible' && datos.activos === 0 ?
           <Texto variante="caption">Mientras estés fuera de servicio no recibirás nuevas ofertas.</Texto> : null}
       </Tarjeta>

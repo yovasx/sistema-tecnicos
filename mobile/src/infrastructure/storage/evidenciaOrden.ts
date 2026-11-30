@@ -10,13 +10,14 @@ export async function descargarEvidenciaOrden(
   id: number,
   extension: string | null,
   ruta = `/api/ordenes/${id}/evidencia`,
+  nombre = `fixly-evidencia-${id}.${extension ?? 'bin'}`,
 ): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('Este dispositivo no permite abrir el archivo de evidencia.');
   }
   const autorizacion = apiClient.defaults.headers.common.Authorization;
   const base = apiClient.defaults.baseURL ?? '';
-  const destino = new File(Paths.cache, `fixly-evidencia-${id}.${extension ?? 'bin'}`);
+   const destino = new File(Paths.cache, nombre);
   const archivo = await File.downloadFileAsync(
     `${base.replace(/\/$/, '')}${ruta}`,
     destino,

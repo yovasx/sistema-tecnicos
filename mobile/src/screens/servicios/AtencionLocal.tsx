@@ -13,12 +13,15 @@ import { Texto } from '../../ui/Texto';
 import { Chip } from '../../ui/Chip';
 import { fechaHoraBolivia } from '../../ui/formato';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
+import { GestionServicio } from './GestionServicio';
+import { CampoFecha } from '../../ui/CampoFecha';
+import { FiltroAdmin } from '../../ui/admin/FiltroAdmin';
 
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } as const;
 type Modo = 'cliente' | 'tecnico' | 'coordinacion';
 const etiquetas: Record<string, string> = {
   llegada: 'Confirmar encuentro', entrega: 'Registrar trabajo terminado', conforme: 'Confirmar conformidad',
-  observar: 'Reportar un problema con la entrega', pausar: 'Pausar por repuestos u otra causa', reanudar: 'Reanudar atención',
+  observar: 'Reportar un problema con la entrega', pausar: 'Pausar por repuestos u otra causa', reanudar: 'Reanudar atención en el lugar',
   solicitar_cancelacion: 'Solicitar cancelación', cliente_ausente: 'Registrar ausencia del cliente',
   solicitar_coordinacion: 'Pedir ayuda de coordinación', cancelar: 'Cerrar sin reparación / cancelar',
   llegada_justificada: 'Confirmar llegada excepcional', reprogramar: 'Reprogramar continuación',
@@ -32,23 +35,25 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
   const c = useConsulta(() => repo.atencion(orden), [orden]);
   const [accion, setAccion] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
+  const [causa, setCausa] = useState('repuesto');
   const [fecha, setFecha] = useState('');
   const [mantenimiento, setMantenimiento] = useState('');
   const [evidencia, setEvidencia] = useState<EvidenciaServicio | null>(null);
   const [codigo, setCodigo] = useState('');
   const [emitido, setEmitido] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [gestionEditando, setGestionEditando] = useState(false);
   const [error, setError] = useState('');
   const bloqueo = useRef(false);
   const actualizacion = useRef(onCambio); actualizacion.current = onCambio;
   const previo = useRef<string | null>(null);
   const a = c.datos;
   useCambiosSinGuardar(!!accion, ocupado);
-  useActualizacionVisible(c.actualizar, ocupado || c.cargando || !!accion || bloqueado);
+  useActualizacionVisible(c.actualizar, ocupado || c.cargando || !!accion || bloqueado || gestionEditando);
   useEffect(() => {
-    onEdicion?.(!!accion || ocupado);
+    onEdicion?.(!!accion || ocupado || gestionEditando);
     return () => onEdicion?.(false);
-  }, [accion, ocupado, onEdicion]);
+  }, [accion, ocupado, gestionEditando, onEdicion]);
   useEffect(() => {
     if (!a) return;
     if (previo.current !== null && previo.current !== a.estado) actualizacion.current?.();
@@ -59,9 +64,10 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
     const t = setTimeout(() => setEmitido(''), 10 * 60 * 1000);
     return () => clearTimeout(t);
   }, [emitido]);
+  useEffect(() => { if (!a?.enTrayecto) setEmitido(''); }, [a?.enTrayecto]);
   function cerrar() { setAccion(null); setMotivo(''); setFecha(''); setCodigo(''); setEvidencia(null); setMantenimiento(''); }
   async function ejecutar(fn: () => Promise<unknown>) {
-    if (bloqueo.current) return;
+    if (bloqueo.current || gestionEditando) return;
     bloqueo.current = true; setOcupado(true); setError('');
     try { await fn(); cerrar(); c.actualizar(); actualizacion.current?.(); }
     catch (e) { setError(e instanceof Error ? e.message : 'No pudimos completar la acción.'); c.actualizar(); }
@@ -99,7 +105,7 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
       const fechaServidor = requiereFecha ? `${fecha}:00-04:00` : undefined;
       void ejecutar(() => modo === 'coordinacion'
         ? repo.resolver(orden, a.revision, accion, motivo.trim(), fechaServidor)
-        : repo.incidencia(orden, a.revision, accion, motivo.trim(), fechaServidor));
+        : repo.incidencia(orden, a.revision, accion, motivo.trim(), fechaServidor, accion === 'pausar' ? causa : undefined));
     }
   }
   const cerrado = a && ['finalizado', 'cancelado'].includes(a.estado);
@@ -108,9 +114,9 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
     if (modo === 'tecnico' && !a.entregadoEn) {
       if (a.pausaMotivo) botones.push('reanudar');
       else {
-        if (a.estado === 'en_camino') botones.push('llegada', 'cliente_ausente');
+       if (a.enTrayecto) botones.push('llegada', 'cliente_ausente');
         if (['en_diagnostico', 'en_reparacion'].includes(a.estado)) botones.push('pausar');
-        if (a.estado === 'en_reparacion') botones.push('entrega');
+         if (a.estado === 'en_reparacion' && !a.enTrayecto) botones.push('entrega');
       }
       botones.push('solicitar_cancelacion', 'solicitar_coordinacion');
     }
@@ -120,8 +126,7 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
       if (a.estado !== 'solicitado' && !a.entregadoEn) botones.push('solicitar_cancelacion');
     }
     if (modo === 'coordinacion') {
-      botones.push('cancelar');
-      if (a.estado === 'en_camino') botones.push('llegada_justificada');
+      if (a.enTrayecto) botones.push('llegada_justificada');
       if (['en_camino', 'en_diagnostico', 'en_reparacion'].includes(a.estado) && !a.entregadoEn) botones.push('reprogramar');
       if (a.entregadoEn && (a.conformidad === 'observado' || Date.parse(a.entregadoEn) < Date.now() - 48 * 3600000)) botones.push('cerrar_entrega');
     }
@@ -131,23 +136,26 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
     {c.error ? <Aviso tono="peligro">{c.error}</Aviso> : null}
     {error ? <Aviso tono="peligro">{error}</Aviso> : null}
     {c.cargando && !a ? <ActivityIndicator /> : null}
-    <BotonPrimario titulo="Actualizar atención" variante="secundario" deshabilitado={ocupado || !!accion || bloqueado} onPress={c.actualizar} />
+    <BotonPrimario titulo="Actualizar atención" variante="secundario" deshabilitado={ocupado || !!accion || bloqueado || gestionEditando} onPress={c.actualizar} />
     {a ? <>
       {a.equipo ? <Texto>Equipo: {a.equipo}{a.sucursal ? ` · Sucursal: ${a.sucursal}` : ''}</Texto> : null}
-      {a.estado === 'solicitado' ? <Aviso tono={a.busqueda === 'sin_disponibilidad' ? 'advertencia' : 'info'}
+      {a.estado === 'solicitado' && a.busqueda !== 'asignada' ? <Aviso tono={a.busqueda === 'sin_disponibilidad' ? 'advertencia' : 'info'}
         titulo={a.busqueda === 'sin_disponibilidad' ? 'Búsqueda sin disponibilidad' : 'Buscando un técnico de la empresa'}>
         {a.busqueda === 'sin_disponibilidad'
           ? 'No se confirmó una asignación. Puedes reintentar con otros técnicos o pedir ayuda de coordinación.'
           : 'La búsqueda dura hasta 15 minutos. No confirma precio ni hora de llegada.'}
         {a.busquedaHasta ? ` Límite: ${fechaHoraBolivia(a.busquedaHasta)}.` : ''}
       </Aviso> : null}
+      {a.estado === 'solicitado' && a.busqueda === 'asignada' ? <Aviso>Ya hay un técnico responsable.
+        Consulta la agenda: todavía no comenzó el trayecto.</Aviso> : null}
       {a.estado === 'solicitado' && a.busqueda === 'sin_disponibilidad' && a.intento < 3 && modo === 'cliente'
         ? <BotonPrimario titulo="Solicitar otro intento de asignación" deshabilitado={ocupado || !!accion || bloqueado}
           onPress={() => void ejecutar(() => repo.reintentar(orden, a.revision))} /> : null}
       {a.pausaMotivo ? <Aviso tono="advertencia" titulo="Atención pausada">{a.pausaMotivo}
-        {a.reanudarEn ? ` · Continuación prevista: ${fechaHoraBolivia(a.reanudarEn)}` : ''}</Aviso> : null}
+        {a.reanudarEn ? ` · Continuación prevista: ${fechaHoraBolivia(a.reanudarEn)}` : ''}
+        {' '}La fecha prevista no es una reserva. Si el técnico debe regresar, coordinación debe programar otra visita.</Aviso> : null}
       {a.incidencia ? <Aviso tono="advertencia" titulo="Requiere coordinación">{a.incidencia}</Aviso> : null}
-      {a.estado === 'en_camino' && !a.pausaMotivo && modo === 'cliente' ? <View style={{ gap: 10 }}>
+      {a.enTrayecto && !a.pausaMotivo && modo === 'cliente' ? <View style={{ gap: 10 }}>
         <Texto>Genera el código solo cuando el técnico esté contigo. No es un código de acceso ni un pago.</Texto>
         <BotonPrimario titulo="Generar código para confirmar llegada" variante="secundario" deshabilitado={ocupado || bloqueado || !!accion}
           onPress={() => void ejecutar(async () => { setEmitido(await repo.codigo(orden)); })} />
@@ -164,17 +172,19 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
           deshabilitado={ocupado || bloqueado || !!accion} onPress={() => void ejecutar(() => repo.descargarEvidencia(orden))} /> : null}
       </View> : null}
       {!accion ? <View style={fila}>{botones.map(b => <BotonPrimario key={b} titulo={etiquetas[b]} variante="secundario"
-        deshabilitado={ocupado || bloqueado || c.cargando} onPress={() => { setError(''); setAccion(b); }} />)}</View> : <View style={{ gap: 12 }}>
+        deshabilitado={ocupado || bloqueado || c.cargando || gestionEditando} onPress={() => { setError(''); setAccion(b); }} />)}</View> : <View style={{ gap: 12 }}>
         <Texto variante="subtitulo">{etiquetas[accion]}</Texto>
         {accion === 'llegada' ? <CampoTexto etiqueta="Código del cliente (8 cifras)" value={codigo} maxLength={8}
           keyboardType="number-pad" editable={!ocupado} onChangeText={v => setCodigo(v.replace(/\D/g, ''))} /> : <>
           <CampoTexto etiqueta={accion === 'entrega' ? 'Trabajo realizado y comprobaciones' : 'Motivo / comentario'}
             value={motivo} multiline maxLength={accion === 'entrega' ? 2000 : 1000} editable={!ocupado} onChangeText={setMotivo} />
-          {['pausar', 'reprogramar'].includes(accion) ? <CampoTexto etiqueta="Continuación en Bolivia (AAAA-MM-DDTHH:mm)"
-            value={fecha} placeholder="2026-12-01T09:30" editable={!ocupado} onChangeText={setFecha} /> : null}
+          {accion === 'pausar' ? <FiltroAdmin etiqueta="Causa de pausa" valor={causa} onChange={setCausa} deshabilitado={ocupado}
+            opciones={[['repuesto', 'Espera de repuesto'], ['cliente', 'Espera del cliente'], ['coordinacion', 'Revisión de coordinación'], ['otra', 'Otra causa']]} /> : null}
+          {['pausar', 'reprogramar'].includes(accion) ? <CampoFecha etiqueta="Continuación prevista en Bolivia"
+            tipo="datetime-local" value={fecha} deshabilitado={ocupado} onChange={setFecha} /> : null}
           {accion === 'entrega' ? <>
-            <CampoTexto etiqueta="Mantenimiento recomendado (AAAA-MM-DD, opcional)" value={mantenimiento} maxLength={10}
-              editable={!ocupado} onChangeText={setMantenimiento} />
+            <CampoFecha etiqueta="Mantenimiento recomendado (opcional)" value={mantenimiento}
+              deshabilitado={ocupado} onChange={setMantenimiento} />
             <BotonPrimario titulo={evidencia ? `Evidencia: ${evidencia.nombre}` : 'Adjuntar evidencia del trabajo'}
               variante="secundario" deshabilitado={ocupado} onPress={() => void elegir()} />
           </> : null}
@@ -188,6 +198,8 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
         <Texto variante="cuerpoFuerte">{e.motivo}</Texto>
         <Texto variante="caption">{fechaHoraBolivia(e.creadoEn)} · {e.actor ?? 'Actor no registrado'}</Texto>
       </View>)}
+      <GestionServicio atencion={a} modo={modo} onCambio={c.actualizar} onEdicion={setGestionEditando}
+        bloqueado={ocupado || !!accion || bloqueado} />
     </> : null}
   </Tarjeta>;
 }

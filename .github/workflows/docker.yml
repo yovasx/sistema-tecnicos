@@ -40,6 +40,12 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9081/perfiles/privado.pdf)" = "404"
       - name: Ejecutar suite backend dentro de Docker
         run: docker compose --profile pruebas run --build --name fixly-pruebas pruebas
+      - name: Instalar navegador de pruebas
+        run: cd mobile && npx playwright install --with-deps chromium
+      - name: Recorrer la web con cliente, técnico y coordinación
+        env:
+          FIXLY_E2E_DEMO: "1"
+        run: npm run verificar:web --prefix mobile
       - name: Guardar informes
         if: always()
         run: docker cp fixly-pruebas:/app/build/reports/tests/test ./informes-tests || true
@@ -47,7 +53,10 @@ jobs:
         if: always()
         with:
           name: informes-tests
-          path: informes-tests
+          path: |
+            informes-tests
+            mobile/playwright-report
+            mobile/test-results
           if-no-files-found: ignore
       - name: Diagnóstico y parada (solo volúmenes efímeros de CI)
         if: always()

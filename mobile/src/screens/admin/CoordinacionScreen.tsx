@@ -12,6 +12,7 @@ import { Tarjeta } from '../../ui/Tarjeta';
 import { Texto } from '../../ui/Texto';
 import { TablaAdmin } from '../../ui/admin/TablaAdmin';
 import { fechaHoraBolivia } from '../../ui/formato';
+import { FiltroAdmin } from '../../ui/admin/FiltroAdmin';
 
 const porcentaje = (n: number, d: number) => d ? `${(100 * n / d).toFixed(1)}% (${n}/${d})` : 'Sin muestra';
 export function CoordinacionScreen() {
@@ -19,7 +20,11 @@ export function CoordinacionScreen() {
   return esDesktop ? <Centro /> : <Aviso>Coordinación se utiliza desde el escritorio web.</Aviso>;
 }
 function Centro() {
-  const c = useConsulta(() => repo.panel());
+  const [pagina, setPagina] = useState(0);
+  const [estado, setEstado] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [filtros, setFiltros] = useState({ estado: '', busqueda: '' });
+  const c = useConsulta(() => repo.panel(pagina, filtros.estado, filtros.busqueda), [pagina, filtros]);
   const [orden, setOrden] = useState<number | null>(null);
   const [edicion, setEdicion] = useState(false);
   const [buscarOrden, setBuscarOrden] = useState('');
@@ -43,13 +48,35 @@ function Centro() {
       <Texto variante="caption">Promedios solo con ambas fechas registradas. Cotizaciones: se cuentan versiones aceptadas o rechazadas,
         no borradores ni vencidas. Un reclamo no implica culpabilidad. Estas métricas no son SLA contractuales ni ingresos.</Texto>
     </> : null}
-    <Texto variante="subtitulo">Hasta 50 atenciones que requieren seguimiento · todas las fechas</Texto>
+    {c.datos ? <>
+      <Texto variante="subtitulo">Control de visitas y calidad</Texto>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <Metrica titulo="Sin asignar hace más de 24 h · todas las fechas" valor={String(c.datos.operativos.sinAsignarMas24h)} />
+        <Metrica titulo="Llegadas dentro de franja / con horario y llegada" valor={porcentaje(c.datos.operativos.visitasEnFranja, c.datos.operativos.visitasConHorarioYLlegada)} />
+        <Metrica titulo="Atención promedio por visita · sin pausas posteriores" valor={c.datos.operativos.minutosAtencion === null ? 'Sin muestra'
+          : `${c.datos.operativos.minutosAtencion.toFixed(1)} min · ${c.datos.operativos.visitasConDuracion} casos`} />
+        <Metrica titulo="Entregas observadas / revisadas" valor={porcentaje(c.datos.operativos.entregasObservadas, c.datos.operativos.entregasRevisadas)} />
+        <Metrica titulo="Órdenes con más de una entrega" valor={String(c.datos.operativos.ordenesConCorreccion)} />
+      </View>
+      <Texto variante="caption">Cohorte de 30 días. Se excluyen duraciones históricas no registradas.
+        La aceptación de cotizaciones conserva respuestas aunque luego se reemplace su versión.
+        Una entrega antigua sin fecha de respuesta no se incorpora a esa muestra.</Texto>
+      {c.datos.esperas.map(e => <Texto key={e.causa}>Espera por {e.causa}: {e.casos} intervalos · {e.minutos.toFixed(1)} min acumulados,
+        incluyendo pausas abiertas.</Texto>)}
+      {c.datos.cierres.map(e => <Texto key={e.resultado}>Resultado {e.resultado.replaceAll('_', ' ')}: {e.casos} órdenes.</Texto>)}
+    </> : null}
+    <Texto variante="subtitulo">Atenciones que requieren seguimiento · todas las fechas</Texto>
+    <FiltroAdmin etiqueta="Estado de atención" valor={estado} onChange={setEstado} deshabilitado={edicion}
+      opciones={[['', 'Todos'], ['solicitado', 'Solicitado'], ['en_camino', 'En camino'], ['en_diagnostico', 'En diagnóstico'], ['en_reparacion', 'En reparación']]} />
+    <CampoTexto etiqueta="Buscar por situación o categoría" value={busqueda} maxLength={100} editable={!edicion} onChangeText={setBusqueda} />
+    <BotonPrimario titulo="Aplicar filtros de coordinación" variante="secundario" deshabilitado={edicion}
+      onPress={() => { setPagina(0); setFiltros({ estado, busqueda: busqueda.trim() }); }} />
     <CampoTexto etiqueta="Consultar otra orden por ID" value={buscarOrden} maxLength={12}
       editable={!edicion} onChangeText={v => setBuscarOrden(v.replace(/\D/g, ''))} />
     <BotonPrimario titulo="Abrir atención por ID" variante="secundario" deshabilitado={edicion || !Number(buscarOrden)}
       onPress={() => setOrden(Number(buscarOrden))} />
     {c.datos ? <TablaAdmin filas={c.datos.pendientes} clave={p => String(p.orden)}
-      pagina={0} tamano={50} total={c.datos.pendientes.length} ocupado={edicion} onPagina={() => {}} anchoMinimo={760}
+      pagina={pagina} tamano={50} total={c.datos.totalPendientes} ocupado={edicion || c.cargando} onPagina={setPagina} anchoMinimo={760}
       columnas={[
         { clave: 'orden', titulo: 'ORDEN', ancho: 170, render: p => <Texto>#{p.orden} · {p.categoria}</Texto> },
         { clave: 'motivo', titulo: 'SITUACIÓN', render: p => <View style={{ gap: 4 }}><Texto>{p.motivo}</Texto>

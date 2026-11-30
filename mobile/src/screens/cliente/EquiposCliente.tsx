@@ -15,6 +15,7 @@ import { CampoTexto } from '../../ui/CampoTexto';
 import { FiltroAdmin } from '../../ui/admin/FiltroAdmin';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
 import { fechaHoraBolivia } from '../../ui/formato';
+import { MantenimientosCliente } from './MantenimientosCliente';
 
 export function EquiposCliente() {
   const { usuario } = useSesion();
@@ -105,6 +106,7 @@ export function EquiposCliente() {
       </View>
     </Tarjeta>)}
     <Texto variante="caption">Hasta 100 equipos y 20 sucursales por cuenta. Archivar conserva el historial.</Texto>
+    {!bloqueado ? <MantenimientosCliente /> : null}
   </MarcoContenido>;
 }
 function Historial({ equipo, onVolver }: { equipo: Equipo; onVolver: () => void }) {

@@ -432,7 +432,9 @@ export function SolicitudServicioWizard() {
 
                   {paso === 1 ? (
                     <>
-                      <ElegirEquipoServicio equipo={borrador.equipo} bloqueado={ocupado || incierto}
+                      {borrador.mantenimiento ? <Aviso>Solicitud originada en una recomendación de mantenimiento.
+                        El equipo se conserva fijo; confirma la categoría, el detalle y la ubicación antes de enviar.</Aviso> : null}
+                      <ElegirEquipoServicio equipo={borrador.equipo} bloqueado={ocupado || incierto || !!borrador.mantenimiento}
                         onElegir={equipo => cambiar(b => ({ ...b, equipo }))} />
                       <CampoTexto
                         etiqueta="Descripción del problema"

@@ -27,6 +27,7 @@ export interface CategoriaSolicitud {
 
 export interface CrearSolicitud {
   equipo?: number;
+  mantenimiento?: number;
   clave: string;
   categoria: number;
   descripcion: string;
@@ -60,6 +61,7 @@ export interface PaginaServicios {
 }
 
 export interface DetalleServicio extends FilaServicio {
+  enTrayecto: boolean;
   miCalificacion: number | null;
   descripcion: string;
   referencia: string;

@@ -11,3 +11,7 @@ backend/uploads/
 # Screenshots del smoke de puppeteer (se regeneran en cada corrida)
 resp-*.png
 
+mobile/playwright-report/
+mobile/test-results/
+fixly-antes.dump
+fixly-documentos-antes/

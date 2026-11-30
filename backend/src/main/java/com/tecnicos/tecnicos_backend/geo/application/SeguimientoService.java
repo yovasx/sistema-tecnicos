@@ -22,7 +22,9 @@ public class SeguimientoService {
     public SeguimientoService(JdbcTemplate jdbc, AuditoriaContexto auditoria) {
         this.jdbc=jdbc; this.auditoria=auditoria;
     }
-    public record Acceso(long usuario, long orden, long version, Instant vence) {}
+    public record Acceso(long usuario, long orden, long version, Instant vence,Long visita) {
+        public Acceso(long usuario,long orden,long version,Instant vence) { this(usuario,orden,version,vence,null); }
+    }
     public record Punto(double latitud, double longitud, Float precision, OffsetDateTime actualizadoEn) {}
     public record FichaTecnico(String nombre, String fotoUrl, Double promedio, long totalCalificaciones) {}
     public record Vista(long orden, String estado, String tecnico, Punto posicion,
@@ -38,11 +40,14 @@ public class SeguimientoService {
     @Transactional(readOnly=true)
     public Vista consultar(Acceso acceso) {
         if(!acceso.vence().isAfter(Instant.now())) throw noDisponible();
+        if(acceso.visita()!=null && !Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM orders.visitas WHERE id=? AND orden_id=? AND estado='en_camino')",
+            Boolean.class,acceso.visita(),acceso.orden()))) throw noDisponible();
         return snapshot(acceso.usuario(), acceso.orden(), acceso.version());
     }
     private Vista snapshot(long usuario, long orden, Long version) {
         var filas=jdbc.query("""
-            SELECT o.id,o.estado::text, u.version_sesion,
+            SELECT o.id,CASE WHEN geo.orden_en_trayecto(o.id) THEN 'en_camino' ELSE o.estado::text END estado, u.version_sesion,
               CASE WHEN t.id IS NOT NULL AND t.eliminado_en IS NULL THEN concat_ws(' ',t.nombre,t.apellido) END tecnico,
               CASE WHEN t.activo AND t.eliminado_en IS NULL THEN t.foto_perfil_url END foto,
               rep.promedio,rep.total,
@@ -62,7 +67,7 @@ public class SeguimientoService {
               WHERE calificado_id=t.id
             ) rep ON TRUE
             LEFT JOIN geo.ubicacion_actual g ON g.orden_id=o.id AND g.tecnico_id=o.tecnico_id
-               AND o.estado='en_camino' AND t.activo AND t.eliminado_en IS NULL
+               AND geo.orden_en_trayecto(o.id) AND t.activo AND t.eliminado_en IS NULL
                AND EXISTS(SELECT 1 FROM identity.perfiles_tecnico pt WHERE pt.usuario_id=t.id AND pt.estado_validacion='aprobado')
               AND EXISTS(SELECT 1 FROM geo.sesiones_seguimiento s WHERE s.tecnico_id=t.id AND s.orden_id=o.id
                 AND s.cerrada_en IS NULL AND s.expira_en>clock_timestamp() AND s.version_sesion=t.version_sesion)
@@ -74,7 +79,7 @@ public class SeguimientoService {
               WHERE s.orden_id=o.id AND s.cliente_id=o.cliente_id
                 AND s.cerrada_en IS NULL AND s.expira_en>clock_timestamp()
               LIMIT 1
-            ) sc ON u.id=o.tecnico_id AND o.estado='en_camino'
+            ) sc ON u.id=o.tecnico_id AND geo.orden_en_trayecto(o.id)
               AND EXISTS(SELECT 1 FROM identity.perfiles_tecnico pt
                 WHERE pt.usuario_id=u.id AND pt.estado_validacion='aprobado')
             LEFT JOIN geo.ubicacion_cliente_actual gc ON gc.orden_id=o.id AND gc.sesion_id=sc.id
@@ -139,8 +144,8 @@ public class SeguimientoService {
             WHERE k.hash=? AND k.usuario_id=u.id AND k.usado_en IS NULL
               AND k.expira_en>clock_timestamp() AND u.activo AND u.eliminado_en IS NULL
               AND u.version_sesion=?
-            RETURNING k.usuario_id,k.orden_id,u.version_sesion
-            """,(r,n)->new Acceso(r.getLong(1),r.getLong(2),r.getLong(3),vence),hash(ticket),version);
+            RETURNING k.usuario_id,k.orden_id,u.version_sesion,k.visita_id
+            """,(r,n)->new Acceso(r.getLong(1),r.getLong(2),r.getLong(3),vence,r.getObject(4,Long.class)),hash(ticket),version);
         if(filas.isEmpty()) throw noDisponible();
         var acceso=filas.getFirst();
         if(!consultar(acceso).estado().equals("en_camino")) throw noDisponible();

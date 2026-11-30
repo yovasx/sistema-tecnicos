@@ -36,6 +36,7 @@ export class SolicitudesApiRepository implements SolicitudesRepository {
       form.append(k, String(s[k]));
     }
     if (s.equipo) form.append('equipo', String(s.equipo));
+    if (s.mantenimiento) form.append('mantenimiento', String(s.mantenimiento));
     if (s.evidencia) {
       const e = s.evidencia;
       if (Platform.OS === 'web' && e.contenidoWeb) {
