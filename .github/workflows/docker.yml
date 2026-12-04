@@ -26,6 +26,8 @@ jobs:
         run: docker compose config --quiet
       - name: Verificar ciclo de vida GPS sin hardware
         run: npm run verificar:gps --prefix mobile
+      - name: Verificar mapas y lectura GPS en primer plano
+        run: npm run verificar:mapa --prefix mobile
       - name: Construir desde cero
         run: docker compose build --no-cache backend web
       - name: Arrancar todos los servicios y esperar salud

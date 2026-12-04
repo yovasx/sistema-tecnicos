@@ -28,6 +28,11 @@ export interface Seguimiento {
   fichaTecnico: { nombre: string; fotoUrl: string | null; promedio: number | null; totalCalificaciones: number } | null;
 }
 export interface SesionGpsCliente { sesion: string; orden: number; expiraEn: string }
+export interface RutaServicio {
+  puntos: { latitud: number; longitud: number }[];
+  distanciaMetros: number;
+  duracionSegundos: number;
+}
 export interface MuestraGpsCliente {
   latitud: number;
   longitud: number;

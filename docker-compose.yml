@@ -77,6 +77,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-no-responder@fixly.bo}
       UPLOADS_DIR: /app/uploads
       APP_EMPRESA_LOCAL: ${EMPRESA_LOCAL:-true}
+      RUTAS_OSRM_URL: ${RUTAS_OSRM_URL-https://router.project-osrm.org}
     volumes:
       - documentos_data:/app/uploads
     ports:

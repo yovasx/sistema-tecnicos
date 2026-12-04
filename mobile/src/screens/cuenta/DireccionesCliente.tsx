@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Switch, View } from 'react-native';
 import { Direccion } from '../../domain/models/Hogar';
-import { hogarRepository, operacionRepository } from '../../infrastructure/di';
-import { ubicacionActual } from '../../infrastructure/ubicacion/ubicacionActual';
+import { hogarRepository } from '../../infrastructure/di';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { Texto } from '../../ui/Texto';
 import { Aviso } from '../../ui/Aviso';
 import { CampoTexto } from '../../ui/CampoTexto';
 import { BotonPrimario } from '../../ui/BotonPrimario';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
-import { Mapa } from '../../ui/mapa/Mapa';
+import { SelectorUbicacion } from '../../ui/mapa/SelectorUbicacion';
 
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } as const;
 export function DireccionesCliente({ onEdicion }: { onEdicion?: (activa: boolean) => void }) {
@@ -76,9 +75,7 @@ function FormularioDireccion({ inicial, onCerrar, onGuardada }: {
   const [latitud, setLatitud] = useState(inicial ? String(inicial.latitud) : '');
   const [longitud, setLongitud] = useState(inicial ? String(inicial.longitud) : '');
   const [predeterminada, setPredeterminada] = useState(inicial?.predeterminada ?? false);
-  const [mapa, setMapa] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [gps, setGps] = useState(false);
   const [error, setError] = useState('');
   const [salida, setSalida] = useState(false);
   const bloqueo = useRef(false);
@@ -92,7 +89,7 @@ function FormularioDireccion({ inicial, onCerrar, onGuardada }: {
   async function guardar() {
     if (bloqueo.current) return;
     if (!valido || !etiqueta.trim() || referencia.trim().length < 5) {
-      setError('Completa la etiqueta, una referencia de al menos 5 caracteres y coordenadas válidas.'); return;
+      setError('Completa la etiqueta, una referencia de al menos 5 caracteres y elige el lugar en el mapa.'); return;
     }
     bloqueo.current = true; setOcupado(true); setError('');
     try {
@@ -102,35 +99,17 @@ function FormularioDireccion({ inicial, onCerrar, onGuardada }: {
     } catch (e) { setError(e instanceof Error ? e.message : 'No pudimos guardar la dirección.'); }
     finally { bloqueo.current = false; setOcupado(false); }
   }
-  async function usarGps() {
-    if (gps) return;
-    setGps(true); setError('');
-    try {
-      if (!(await operacionRepository.preferencias()).permitirGps)
-        throw new Error('El GPS puntual está desactivado en Configuración y privacidad. Puedes ingresar las coordenadas o usar el mapa.');
-      const p = await ubicacionActual(); setLatitud(String(p.lat)); setLongitud(String(p.lng));
-    }
-    catch (e) { setError(e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.'); }
-    finally { setGps(false); }
-  }
   return <View style={{ gap: 12 }}>
     <CampoTexto etiqueta="Etiqueta (por ejemplo, Casa)" value={etiqueta} onChangeText={setEtiqueta} maxLength={40} editable={!ocupado} />
     <CampoTexto etiqueta="Dirección y referencia" value={referencia} onChangeText={setReferencia} maxLength={300} editable={!ocupado} />
-    <BotonPrimario titulo="Usar mi ubicación" variante="secundario" cargando={gps} deshabilitado={ocupado}
-      onPress={() => void usarGps()} />
-    <CampoTexto etiqueta="Latitud" value={latitud} onChangeText={setLatitud} editable={!ocupado} keyboardType="numbers-and-punctuation" />
-    <CampoTexto etiqueta="Longitud" value={longitud} onChangeText={setLongitud} editable={!ocupado} keyboardType="numbers-and-punctuation" />
-    <Texto variante="caption">Puedes ingresar las coordenadas manualmente. El mapa solo se carga si lo abres y consulta servicios de terceros.</Texto>
-    <BotonPrimario titulo={mapa ? 'Cerrar mapa' : 'Elegir punto en el mapa'} variante="secundario"
-      deshabilitado={ocupado} onPress={() => setMapa(v => !v)} />
-    {mapa && !ocupado ? <Mapa destino={valido ? { latitud: lat, longitud: lng } : { latitud: -16.5, longitud: -68.13 }}
-      onSeleccionar={p => { setLatitud(p.latitud.toFixed(6)); setLongitud(p.longitud.toFixed(6)); }} /> : null}
+    <SelectorUbicacion punto={valido ? { latitud: lat, longitud: lng } : null} bloqueado={ocupado}
+      onElegir={p => { setLatitud(p.latitud.toFixed(6)); setLongitud(p.longitud.toFixed(6)); }} />
     <View style={fila}><Texto>Dirección predeterminada</Texto>
       <Switch accessibilityLabel="Dirección predeterminada" value={predeterminada} onValueChange={setPredeterminada} disabled={ocupado} /></View>
     {error ? <Aviso tono="peligro">{error}</Aviso> : null}
     {salida ? <Aviso tono="advertencia">Confirma si quieres descartar los cambios.</Aviso> : null}
     <View style={fila}>
-      <BotonPrimario titulo="Guardar dirección" cargando={ocupado} deshabilitado={gps} onPress={() => void guardar()} />
+      <BotonPrimario titulo="Guardar dirección" cargando={ocupado} onPress={() => void guardar()} />
       <BotonPrimario titulo={salida ? 'Descartar cambios' : 'Cancelar'} variante="secundario" deshabilitado={ocupado}
         onPress={() => sucio && !salida ? setSalida(true) : onCerrar()} />
       {salida ? <BotonPrimario titulo="Seguir editando" variante="secundario" onPress={() => setSalida(false)} /> : null}

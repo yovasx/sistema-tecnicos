@@ -25,6 +25,7 @@ informe descargable e imprimible y mantenimiento preventivo con recordatorios in
 - [Instalación y actualización en tu laptop](docs/instalacion-laptop.md).
 - [Reglas, estados, API y trazabilidad](docs/agenda-calidad.md).
 - [Protocolo de validación con usuarios y defensa](docs/validacion-usuarios.md).
+- [GPS en tiempo real, rutas y demostración del acercamiento](docs/mapa-seguimiento.md).
 
 La validación con personas sigue pendiente: las pruebas automatizadas no se
 presentan como entrevistas ni resultados de usabilidad.

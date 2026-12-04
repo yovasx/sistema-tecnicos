@@ -50,6 +50,8 @@ conserva ese trabajo o clona en otra carpeta limpia.
 
 Flyway aplica las migraciones nuevas conservando la base y los documentos. No copies
 JARs ni ejecutes SQL manualmente. **No uses `docker compose down -v` para actualizar.**
+`git pull` por sí solo no cambia las imágenes que Docker ya está ejecutando:
+el comando con `--build` incorpora el código descargado a la web y al backend.
 Conserva el mismo nombre de proyecto/carpeta y `.env` si quieres reutilizar los volúmenes;
 otro `-p` utiliza datos independientes.
 
@@ -84,6 +86,10 @@ Usa perfiles separados del navegador o ventanas privadas para mostrar varios rol
 Mailpit captura correos de invitación/recuperación, no los entrega a Gmail.
 
 ## Preparar la agenda
+
+Para ubicación, ruta y demostración del acercamiento del técnico, consulta
+[`mapa-seguimiento.md`](mapa-seguimiento.md). No necesitas escribir coordenadas
+en las solicitudes ni direcciones guardadas. El GPS web necesita HTTPS o localhost.
 
 1. Entra como coordinación y abre **Agenda**.
 2. Registra el horario laboral del técnico para el día que usarás.

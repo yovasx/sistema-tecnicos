@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import * as Location from 'expo-location';
+import { observarUbicacion } from '../infrastructure/ubicacion/observarUbicacion';
 import { SesionGps } from '../domain/models/Operacion';
 import { operacionRepository } from '../infrastructure/di';
 import { apiClient } from '../infrastructure/http/apiClient';
@@ -111,7 +112,7 @@ export function SeguimientoGpsProvider({ children }: { children: ReactNode }) {
         return;
       }
       setMensaje('GPS activo. Esperando una posición reciente con buena precisión.');
-      const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 5000 },
+      const sub = await observarUbicacion(
         p => {
           if (turno !== generacion.current || enviando.current) return;
           if (!Number.isFinite(p.timestamp) || Date.now() - p.timestamp > 30000 || p.timestamp > Date.now() + 5000

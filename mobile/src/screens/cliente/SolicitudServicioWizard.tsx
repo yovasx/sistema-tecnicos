@@ -13,15 +13,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { CategoriaSolicitud } from '../../domain/models/SolicitudServicio';
-import { solicitudesRepository, operacionRepository } from '../../infrastructure/di';
+import { solicitudesRepository } from '../../infrastructure/di';
 import { ErrorApi } from '../../infrastructure/http/errores';
-import { ubicacionActual } from '../../infrastructure/ubicacion/ubicacionActual';
 import { useSolicitudServicio } from '../../session/SolicitudServicioProvider';
 import { Aviso } from '../../ui/Aviso';
 import { BotonPrimario } from '../../ui/BotonPrimario';
 import { CampoTexto } from '../../ui/CampoTexto';
 import { Chip } from '../../ui/Chip';
-import { Mapa } from '../../ui/mapa/Mapa';
+import { SelectorUbicacion } from '../../ui/mapa/SelectorUbicacion';
 import { PuntoMapa } from '../../ui/mapa/contrato';
 import { Texto } from '../../ui/Texto';
 import { useAvisoSalida } from '../../ui/admin/useAvisoSalida';
@@ -86,9 +85,6 @@ export function SolicitudServicioWizard() {
   const [intento, setIntento] = useState(0);
   const [intentado, setIntentado] = useState(false);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
-  const [errorUbicacion, setErrorUbicacion] = useState('');
-  const [buscandoUbicacion, setBuscandoUbicacion] = useState(false);
-  const [coordenadasManuales, setCoordenadasManuales] = useState(false);
   const [errorEvidencia, setErrorEvidencia] = useState('');
 
   const sucio =
@@ -100,10 +96,6 @@ export function SolicitudServicioWizard() {
       borrador.referencia.trim() !== '' ||
       borrador.urgencia ||
       Boolean(borrador.evidencia));
-
-  useEffect(() => {
-    if (!abierta) setCoordenadasManuales(false);
-  }, [abierta]);
 
   useAvisoSalida(abierta && sucio);
 
@@ -137,7 +129,6 @@ export function SolicitudServicioWizard() {
     if (!abierta) {
       setIntentado(false);
       setConfirmarCierre(false);
-      setErrorUbicacion('');
       setErrorEvidencia('');
     }
   }, [abierta]);
@@ -154,13 +145,8 @@ export function SolicitudServicioWizard() {
   const puntoMapa: PuntoMapa = ubicacionElegida
     ? { latitud: lat, longitud: lng }
     : { latitud: -16.5, longitud: -68.13 };
-  const errorLat = borrador.latitud.trim() === ''
-    ? 'Ingresa la latitud o selecciona un punto en el mapa.'
-    : lat === null ? 'Entre -90 y 90.' : '';
-  const errorLng =
-    borrador.longitud.trim() === ''
-      ? 'Ingresa la longitud o selecciona un punto en el mapa.'
-      : lng === null ? 'Entre -180 y 180.' : '';
+  const errorLat = lat === null ? 'Elige el lugar en el mapa o usa tu ubicación.' : '';
+  const errorLng = lng === null ? 'Elige el lugar en el mapa o usa tu ubicación.' : '';
 
   const puedeAvanzar =
     paso === 0
@@ -194,30 +180,7 @@ export function SolicitudServicioWizard() {
     else cerrar();
   }
 
-  async function usarUbicacion() {
-    if (buscandoUbicacion || ocupado || incierto) return;
-    setBuscandoUbicacion(true);
-    setErrorUbicacion('');
-    try {
-      if (!(await operacionRepository.preferencias()).permitirGps)
-        throw new Error('El GPS puntual está desactivado en Configuración y privacidad. Puedes elegir el punto en el mapa.');
-      const punto = await ubicacionActual();
-      cambiar((b) => ({
-        ...b,
-        latitud: punto.lat.toFixed(6),
-        longitud: punto.lng.toFixed(6),
-      }));
-    } catch (e) {
-      setErrorUbicacion(
-        e instanceof Error ? e.message : 'No pudimos obtener tu ubicación.',
-      );
-    } finally {
-      setBuscandoUbicacion(false);
-    }
-  }
-
   function seleccionarUbicacion(punto: PuntoMapa) {
-    setErrorUbicacion('');
     cambiar((b) => ({
       ...b,
       latitud: punto.latitud.toFixed(6),
@@ -527,55 +490,16 @@ export function SolicitudServicioWizard() {
 
                   {paso === 2 ? (
                     <>
-                      <ElegirDireccionGuardada bloqueado={ocupado || incierto || buscandoUbicacion}
+                      <ElegirDireccionGuardada bloqueado={ocupado || incierto}
                         onElegir={d => {
-                          setErrorUbicacion('');
-                          setCoordenadasManuales(false);
                           cambiar(b => ({ ...b, latitud: String(d.latitud),
                             longitud: String(d.longitud), referencia: d.referencia }));
                         }} />
-                      <Aviso tono="info" titulo="Tu ubicación">
-                        Toca el mapa o mueve el pin hasta el lugar del servicio. También puedes usar el GPS
-                        o elegir una dirección guardada. El punto inicial solo centra el mapa; no se guarda
-                        hasta que lo selecciones.
-                      </Aviso>
-                      {abierta ? <Mapa destino={puntoMapa} onSeleccionar={seleccionarUbicacion}
-                        etiquetaPunto={ubicacionElegida ? 'Ubicación del servicio' : 'Selecciona el lugar del servicio'}
-                        alto={320} /> : null}
-                      {ubicacionElegida ? <Texto variante="caption">
-                        Ubicación marcada: {lat.toFixed(6)}, {lng.toFixed(6)}.
-                      </Texto> : null}
+                      {abierta ? <SelectorUbicacion punto={ubicacionElegida ? puntoMapa : null}
+                        onElegir={seleccionarUbicacion} bloqueado={ocupado || incierto} /> : null}
                       {intentado && !ubicacionElegida ? <Aviso tono="advertencia">
                         Marca el punto del servicio en el mapa o usa tu ubicación actual para continuar.
                       </Aviso> : null}
-                      <BotonPrimario
-                        titulo={buscandoUbicacion ? 'Buscando ubicación…' : 'Usar mi ubicación'}
-                        variante="secundario"
-                        onPress={() => void usarUbicacion()}
-                        cargando={buscandoUbicacion}
-                        deshabilitado={ocupado || incierto || buscandoUbicacion}
-                      />
-                      {errorUbicacion ? (
-                        <Aviso tono="advertencia">{errorUbicacion}</Aviso>
-                      ) : null}
-                      <Texto color={colores.marca} variante="etiqueta" accessibilityRole="button"
-                        onPress={() => setCoordenadasManuales(v => !v)}>
-                        {coordenadasManuales ? 'Ocultar coordenadas manuales' : 'Ingresar coordenadas manualmente'}
-                      </Texto>
-                      {coordenadasManuales ? <View style={[estilos.fila, esDesktop && estilos.filaDesktop]}>
-                        <View style={estilos.mitad}>
-                          <CampoTexto etiqueta="Latitud" placeholder="-16.500000" value={borrador.latitud}
-                            onChangeText={(v) => cambiar((b) => ({ ...b, latitud: v.replace(',', '.') }))}
-                            keyboardType="decimal-pad" inputMode="decimal" maxLength={20} editable={!ocupado && !incierto}
-                            error={intentado && errorLat ? errorLat : undefined} />
-                        </View>
-                        <View style={estilos.mitad}>
-                          <CampoTexto etiqueta="Longitud" placeholder="-68.150000" value={borrador.longitud}
-                            onChangeText={(v) => cambiar((b) => ({ ...b, longitud: v.replace(',', '.') }))}
-                            keyboardType="decimal-pad" inputMode="decimal" maxLength={20} editable={!ocupado && !incierto}
-                            error={intentado && errorLng ? errorLng : undefined} />
-                        </View>
-                      </View> : null}
                       <CampoTexto
                         etiqueta="Dirección o referencia"
                         placeholder="Calle, número, color de la puerta, entre calles…"

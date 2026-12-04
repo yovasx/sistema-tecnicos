@@ -36,6 +36,8 @@ import { colores, espacio } from '../../theme/tokens';
 import { iconoCategoria } from '../publico/categorias';
 import { estadoServicio } from './estadosServicio';
 import { AgendaContenido } from '../servicios/AgendaScreen';
+import { DemostracionRecorrido } from '../servicios/DemostracionRecorrido';
+import { useActualizacionVisible } from '../useActualizacionVisible';
 
 interface Lista {
   filas: FilaServicio[];
@@ -83,6 +85,15 @@ export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
   const [errorEvidencia, setErrorEvidencia] = useState('');
   const [interaccionDetalle, setInteraccionDetalle] = useState(false);
   const [agenda, setAgenda] = useState(false);
+  const detalleActual = useRef(detalleId); detalleActual.current = detalleId;
+  const editandoActual = useRef(interaccionDetalle); editandoActual.current = interaccionDetalle;
+  useActualizacionVisible(() => {
+    if (detalleId === null) { void cargar(0, 'refresco'); return; }
+    const id = detalleId;
+    void solicitudesRepository.detalle(id).then(d => {
+      if (detalleActual.current === id && !editandoActual.current) setDetalle(d);
+    }).catch(() => { /* Se conserva la lectura; el seguimiento en vivo vence por separado. */ });
+  }, interaccionDetalle || cargandoDetalle || lista.cargando, 10000);
 
   const cargar = useCallback(
     async (pagina: number, modo: 'inicial' | 'mas' | 'refresco') => {
@@ -261,6 +272,7 @@ export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
 
           <BotonPrimario titulo={agenda ? 'Ocultar agenda' : 'Ver agenda de mis visitas'} variante="secundario" onPress={() => setAgenda(v => !v)} />
           {agenda ? <AgendaContenido /> : null}
+          <DemostracionRecorrido />
           {lista.cargando ? <ActivityIndicator color={colores.marca} /> : null}
           {lista.error ? (
             <>
@@ -386,7 +398,7 @@ function DetalleServicioVista({
         derecha={<Chip texto={estado.texto} tono={estado.tono} />}
       />
       <SeguimientoServicio key={`seguimiento-${detalle.id}`} orden={detalle.id}
-        latitud={detalle.latitud} longitud={detalle.longitud} estadoOrden={detalle.enTrayecto ? 'en_camino' : detalle.estado} />
+        latitud={detalle.latitud} longitud={detalle.longitud} estadoOrden={detalle.estado} enTrayecto={detalle.enTrayecto} />
       <AtencionLocal orden={detalle.id} modo="cliente" onCambio={onActualizar} onEdicion={setEditandoAtencion}
         bloqueado={editandoOperacion || editandoCalificacion || cancelando || editandoReclamo} />
       {['finalizado', 'cancelado'].includes(detalle.estado) && detalle.tecnico ? <ReclamosServicio orden={detalle.id}
@@ -426,7 +438,7 @@ function DetalleServicioVista({
         <Pressable accessibilityRole="button" onPress={alternarMapa} style={estilos.enlace}>
           <Ionicons name="map-outline" size={16} color={colores.marca} />
           <Texto variante="etiqueta" color={colores.marca}>
-            {mapaAbierto ? 'Ocultar mapa' : 'Ver ubicación con Leaflet'}
+            {mapaAbierto ? 'Ocultar lugar de atención' : 'Ver lugar de atención'}
           </Texto>
         </Pressable>
         {errorMapa ? <Aviso tono="advertencia">{errorMapa}</Aviso> : null}
