@@ -1,4 +1,4 @@
-import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, Seguimiento, SesionGpsCliente } from '../models/Hogar';
+import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, RutaServicio, Seguimiento, SesionGpsCliente } from '../models/Hogar';
 import { EvidenciaServicio } from '../models/SolicitudServicio';
 import { PerfilPropio } from '../models/Perfil';
 
@@ -11,6 +11,7 @@ export interface HogarRepository {
   foto(archivo: EvidenciaServicio): Promise<PerfilPropio>;
   quitarFoto(): Promise<PerfilPropio>;
   seguimiento(orden: number): Promise<Seguimiento>;
+  ruta(orden: number): Promise<RutaServicio>;
   iniciarGpsCliente(orden: number, plataforma: string): Promise<SesionGpsCliente>;
   enviarGpsCliente(sesion: string, muestra: MuestraGpsCliente): Promise<void>;
   detenerGpsCliente(sesion: string): Promise<void>;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { observarUbicacion } from '../../infrastructure/ubicacion/observarUbicacion';
 import { hogarRepository } from '../../infrastructure/di';
 import { ErrorApi } from '../../infrastructure/http/errores';
 
@@ -74,11 +75,7 @@ export function useCompartirUbicacion(orden: number, activo: boolean) {
       setCompartiendo(true);
       setMensaje('Compartiendo tu ubicación actual con el técnico asignado. Solo mientras esta pantalla está visible.');
       ultimaPeticion.current = 0;
-      const sub = await Location.watchPositionAsync({
-        accuracy: Location.Accuracy.High,
-        distanceInterval: 5,
-        timeInterval: 5000,
-      }, p => {
+      const sub = await observarUbicacion(p => {
         if (turno !== generacion.current || enviando.current) return;
         if (!Number.isFinite(p.timestamp) || Date.now() - p.timestamp > 30000
           || p.timestamp > Date.now() + 5000 || p.coords.accuracy == null

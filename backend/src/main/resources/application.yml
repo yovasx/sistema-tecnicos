@@ -47,6 +47,10 @@ app:
   # se incorpora por invitación de coordinación. Ponlo en false solo para
   # reproducir suites históricas o un marketplace abierto.
   empresa-local: ${APP_EMPRESA_LOCAL:true}
+  rutas:
+    # Servidor público solo para demo; configurar proveedor propio/contratado para producción.
+    # La consulta se hace únicamente tras consentimiento explícito en la pantalla de seguimiento.
+    url: ${RUTAS_OSRM_URL:https://router.project-osrm.org}
   despacho:
     intervalo-ms: ${APP_DESPACHO_INTERVALO_MS:15000}
   google:

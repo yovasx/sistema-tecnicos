@@ -1,5 +1,9 @@
 # Cliente hogar: V18, V19 y V25
 
+> Evolución del mapa y la navegación: [`mapa-seguimiento.md`](mapa-seguimiento.md).
+> El selector ya no pide coordenadas manuales; la ruta vial opcional usa OSRM con
+> consentimiento y el seguimiento conserva la autorización por visita.
+
 ## Alcance
 
 - **V18**: foto de perfil normalizada, direcciones con baja lógica y auditoría,

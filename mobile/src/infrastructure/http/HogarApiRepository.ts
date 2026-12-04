@@ -5,6 +5,7 @@ import { EvidenciaServicio } from '../../domain/models/SolicitudServicio';
 import { HogarRepository } from '../../domain/repositories/HogarRepository';
 import { apiClient } from './apiClient';
 import { traducirError } from './errores';
+import { esRuta, esSeguimiento } from '../../domain/seguimiento';
 
 export function urlApi(ruta: string) {
   const base = apiClient.defaults.baseURL;
@@ -51,7 +52,20 @@ export class HogarApiRepository implements HogarRepository {
     catch (e) { throw traducirError(e); }
   }
   async seguimiento(orden: number) {
-    try { return (await apiClient.get<Seguimiento>(`/api/ordenes/${orden}/seguimiento`)).data; }
+    try {
+      const { data } = await apiClient.get<unknown>(`/api/ordenes/${orden}/seguimiento`);
+      if (!esSeguimiento(data) || data.orden !== orden) throw new Error('La respuesta de seguimiento no es válida.');
+      return data;
+    }
+    catch (e) { throw traducirError(e); }
+  }
+  async ruta(orden: number) {
+    try {
+      const { data } = await apiClient.post<unknown>(`/api/ordenes/${orden}/seguimiento/ruta`,
+        { consentimiento: true }, { timeout: 15000 });
+      if (!esRuta(data)) throw new Error('La ruta recibida no es válida.');
+      return data;
+    }
     catch (e) { throw traducirError(e); }
   }
   async iniciarGpsCliente(orden: number, plataforma: string) {
@@ -86,8 +100,8 @@ export class HogarApiRepository implements HogarRepository {
         actual.onmessage = (e) => {
           if (cerrado || socket !== actual) return;
           try {
-            const dato = JSON.parse(String(e.data)) as Seguimiento;
-            if (dato.orden !== orden || typeof dato.estado !== 'string') return;
+            const dato: unknown = JSON.parse(String(e.data));
+            if (!esSeguimiento(dato) || dato.orden !== orden) throw new Error('Snapshot inválido');
             clearTimeout(vigilancia);
             vigilancia = setTimeout(() => actual.close(), 12000);
             recibir(dato); intentos = 0;

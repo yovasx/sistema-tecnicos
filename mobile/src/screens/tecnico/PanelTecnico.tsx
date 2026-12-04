@@ -16,6 +16,7 @@ import { fechaHoraBolivia } from '../../ui/formato';
 import { colores } from '../../theme/tokens';
 import { useActualizacionVisible } from '../useActualizacionVisible';
 import { AgendaContenido } from '../servicios/AgendaScreen';
+import { DemostracionRecorrido } from '../servicios/DemostracionRecorrido';
 
 export function distanciaLegible(metros: number | null) {
   if (metros === null || !Number.isFinite(metros)) return 'Distancia por confirmar';
@@ -70,6 +71,7 @@ export function PanelTecnico() {
     <BotonPrimario titulo={agenda ? 'Ocultar agenda' : 'Abrir mi agenda de visitas'} variante="secundario"
       deshabilitado={ocupado || aceptar !== null} onPress={() => setAgenda(v => !v)} />
     {agenda ? <AgendaContenido /> : null}
+    <DemostracionRecorrido />
     {c.error || error ? <Aviso tono="peligro">{c.error || error}</Aviso> : null}
     <BotonPrimario titulo="Actualizar solicitudes" variante="secundario"
       deshabilitado={ocupado || c.cargando} onPress={c.actualizar} />

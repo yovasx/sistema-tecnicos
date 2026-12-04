@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
-const correos = { admin: 'admin@fixly.bo', cliente: 'maria.quispe@ejemplo.bo', tecnico: 'diego.vargas@ejemplo.bo' };
+test.use({ video: 'on' });
+const correos = { admin: 'admin@fixly.bo', cliente: 'maria.quispe@ejemplo.bo',
+  empresa: 'contacto@ferreteria-lapaz.bo', tecnico: 'diego.vargas@ejemplo.bo' };
 
 async function acceso(request, rol) {
   const r = await request.post('/api/auth/login', { data: { email: correos[rol], password: 'Fixly2026!' } });
@@ -171,4 +173,204 @@ test('coordinación autoriza corrección y cliente confirma la segunda entrega',
     await pc.getByRole('button', { name: 'Emitir informe final', exact: true }).click();
     await expect(pc.getByRole('button', { name: 'Descargar informe 1 · Final', exact: true })).toBeVisible();
   } finally { await contexto.close(); }
+});
+
+test('cliente marca su dirección con GPS sin campos de coordenadas', async ({ page, context, request }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -16.5, longitude: -68.135, accuracy: 10 });
+  const cliente = await acceso(request, 'cliente');
+  const anterior = await (await request.get('/api/perfil/preferencias', { headers: cliente })).json();
+  // Ejercitar el consentimiento integrado si la preferencia estaba desactivada.
+  expect((await request.put('/api/perfil/preferencias', { headers: cliente,
+    data: { ...anterior, permitirGps: false } })).ok()).toBeTruthy();
+  try {
+    await entrar(page, 'cliente');
+    await page.getByRole('button', { name: 'Servicios', exact: true }).click();
+    await page.getByRole('button', { name: 'Nueva solicitud', exact: true }).click();
+    await page.getByRole('radio', { name: /Plomería/ }).click();
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Descripción del problema', exact: true }).fill('Fuga de agua en el grifo de la cocina.');
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Latitud', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Longitud', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Usar mi ubicación', exact: true }).click();
+    await page.getByRole('button', { name: 'Permitir GPS puntual y ubicarme', exact: true }).click();
+    await expect(page.getByText('Lugar marcado.', { exact: false })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Dirección o referencia', exact: true }).fill('Entrada principal de prueba, puerta azul.');
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(page.getByText('Punto confirmado en el mapa', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar la solicitud', exact: true }).click();
+    await page.getByRole('button', { name: 'Descartar', exact: true }).click();
+    await page.getByRole('button', { name: 'Abrir Mi cuenta', exact: true }).click();
+    await page.getByRole('button', { name: 'Agregar dirección', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Latitud', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Longitud', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('application', { name: 'Mapa del servicio', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  } finally {
+    const actual = await (await request.get('/api/perfil/preferencias', { headers: cliente })).json();
+    await request.put('/api/perfil/preferencias', { headers: cliente, data: { ...actual, permitirGps: anterior.permitirGps } });
+  }
+});
+
+test.describe('demostración GPS con dispositivos emulados y WebSocket real', () => {
+  test('cliente ve al técnico acercarse y el técnico recibe la ubicación opcional del cliente', async ({ page, context, request, browser }, info) => {
+    test.setTimeout(120000);
+    const cliente = await acceso(request, 'cliente'), tecnico = await acceso(request, 'tecnico'), admin = await acceso(request, 'admin');
+    const orden = await crearOrden(request, cliente);
+    const ct = await browser.newContext({ baseURL: process.env.FIXLY_E2E_URL || 'http://localhost:9081',
+      viewport: { width: 1360, height: 950 }, permissions: ['geolocation'],
+      geolocation: { latitude: -16.496, longitude: -68.139, accuracy: 10 },
+      recordVideo: { dir: info.outputPath('tecnico-video') } });
+    const pt = await ct.newPage();
+    const mensajesCliente = [], mensajesTecnico = [];
+    const recibir = lista => ws => { if (ws.url().endsWith('/api/ws/seguimiento')) ws.on('framereceived', f => {
+      try { lista.push(JSON.parse(String(f.payload))); } catch {}
+    }); };
+    page.on('websocket', recibir(mensajesCliente));
+    pt.on('websocket', recibir(mensajesTecnico));
+    const muestras = [];
+    pt.on('response', r => { if (r.url().endsWith('/api/tecnicos/ubicacion')) muestras.push(r.status()); });
+    try {
+      expect((await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: true } })).ok()).toBeTruthy();
+      const aceptar = await request.post(`/api/tecnicos/servicios/${orden}/aceptar`, { headers: tecnico, data: {} });
+      expect(aceptar.ok(), await aceptar.text()).toBeTruthy();
+      await entrar(pt, 'tecnico');
+      await rotularDemo(pt);
+      await pt.getByRole('button', { name: 'Servicios', exact: true }).click();
+      await pt.getByRole('button', { name: `Abrir servicio ${orden}`, exact: true }).click();
+      await expect(pt.getByText('Tu recorrido hacia el cliente', { exact: true })).toBeVisible();
+      expect(muestras).toEqual([]);
+      await pt.getByRole('button', { name: 'Activar GPS mientras la app esté visible', exact: true }).click();
+      await pt.getByRole('button', { name: 'Confirmar y solicitar permiso GPS', exact: true }).click();
+      await expect.poll(() => muestras.includes(204)).toBe(true);
+      await entrar(page, 'cliente');
+      await rotularDemo(page);
+      await page.getByRole('button', { name: 'Servicios', exact: true }).click();
+      await page.getByRole('button', { name: new RegExp(`^Orden ${orden},`) }).click();
+      await expect(page.getByText('GPS reciente', { exact: true })).toBeVisible();
+      await expect.poll(() => mensajesCliente.some(d => d.posicion?.latitud === -16.496 && d.vigente)).toBe(true);
+      // Proveedor vial controlado: el CI no depende de un servidor público ni envía ubicaciones a terceros.
+      let rutas = 0;
+      await page.route(`**/api/ordenes/${orden}/seguimiento/ruta`, async ruta => {
+        rutas++;
+        await ruta.fulfill({ json: { puntos: [{ latitud: -16.496, longitud: -68.139 }, { latitud: -16.5, longitud: -68.135 }],
+          distanciaMetros: 900, duracionSegundos: 150 } });
+      });
+      expect(rutas).toBe(0);
+      await page.getByRole('button', { name: 'Autorizar y mostrar ruta por calles', exact: true }).click();
+      await expect(page.getByText('Ruta orientativa:', { exact: false })).toBeVisible();
+      expect(rutas).toBe(1);
+      await ct.setGeolocation({ latitude: -16.498, longitude: -68.137, accuracy: 10 });
+      await expect.poll(() => mensajesCliente.some(d => d.posicion?.latitud === -16.498 && d.vigente), { timeout: 20000 }).toBe(true);
+      await ct.setGeolocation({ latitude: -16.4995, longitude: -68.1355, accuracy: 10 });
+      await expect.poll(() => mensajesCliente.some(d => d.posicion?.latitud === -16.4995 && d.vigente), { timeout: 20000 }).toBe(true);
+      const quietoDesde = Date.now();
+      // Chromium conserva la fecha de su override hasta recibir otra muestra.
+      // Emular lecturas NUEVAS en el MISMO lugar, sin alterar fechas en la aplicación.
+      const lecturasQuieto = setInterval(() => void ct.setGeolocation({
+        latitude: -16.4995, longitude: -68.1355, accuracy: 10,
+      }).catch(() => {}), 10000);
+      try {
+        await expect.poll(() => mensajesCliente.some(d => d.posicion?.latitud === -16.4995
+          && Date.parse(d.posicion.actualizadoEn) > quietoDesde + 30000 && d.vigente), { timeout: 45000 }).toBe(true);
+      } finally { clearInterval(lecturasQuieto); }
+      await context.grantPermissions(['geolocation']);
+      await context.setGeolocation({ latitude: -16.5002, longitude: -68.1351, accuracy: 10 });
+      await page.getByRole('button', { name: 'Compartir mi ubicación con el técnico', exact: true }).click();
+      await page.getByRole('button', { name: 'Confirmar y solicitar permiso GPS', exact: true }).click();
+      await expect.poll(() => mensajesTecnico.some(d => d.posicionCliente?.latitud === -16.5002 && d.clienteVigente),
+        { timeout: 20000 }).toBe(true);
+      await page.screenshot({ path: info.outputPath('cliente-seguimiento.png'), fullPage: true });
+      await pt.screenshot({ path: info.outputPath('tecnico-seguimiento.png'), fullPage: true });
+      await pt.getByRole('button', { name: 'Detener GPS del servicio', exact: true }).click();
+      await expect(page.getByText('Esperando GPS del técnico', { exact: true })).toBeVisible();
+      await expect(page.getByText('Ruta orientativa:', { exact: false })).toHaveCount(0);
+      await expect(pt.getByText('El cliente comparte su ubicación actual (círculo azul).', { exact: true })).toBeVisible();
+      const ajeno = await acceso(request, 'admin');
+      expect((await request.post(`/api/ordenes/${orden}/seguimiento/ruta`, { headers: ajeno,
+        data: { consentimiento: true } })).status()).toBe(403);
+    } finally { await ct.close(); await cerrar(request, admin, orden); }
+  });
+});
+
+async function rotularDemo(page) {
+  await page.evaluate(() => {
+    const aviso = document.createElement('div');
+    aviso.textContent = 'DEMOSTRACIÓN · GPS Y RUTA EMULADOS · WEBSOCKET REAL';
+    Object.assign(aviso.style, { position: 'fixed', top: '0', left: '0', right: '0',
+      zIndex: '999999', padding: '8px', background: '#7a4800', color: '#fff',
+      textAlign: 'center', font: 'bold 13px sans-serif', pointerEvents: 'none' });
+    document.body.appendChild(aviso);
+  });
+}
+
+test('demostración interactiva de desarrollo no usa GPS ni modifica órdenes', async ({ page }, info) => {
+  test.skip(process.env.FIXLY_E2E_DESARROLLO !== '1', 'El simulador solo existe en __DEV__.');
+  test.setTimeout(120000);
+  await entrar(page, 'cliente');
+  const escrituras = [];
+  page.on('request', r => { if (r.method() !== 'GET' && r.url().includes('/api/')) escrituras.push(r.url()); });
+  await page.getByRole('button', { name: 'Servicios', exact: true }).click();
+  await page.getByRole('button', { name: 'Ver demostración del recorrido', exact: true }).click();
+  await expect(page.getByText('DEMOSTRACIÓN · SIN GPS REAL', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar demostración', exact: true }).click();
+  await expect(page.getByText('Acercamiento de ejemplo: 0%', { exact: true })).not.toBeVisible();
+  await page.getByRole('button', { name: 'Pausar demostración', exact: true }).click();
+  await expect(page.getByRole('application', { name: 'Mapa del servicio', exact: true })).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath('demo-interactiva.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Reiniciar demostración', exact: true }).click();
+  await expect(page.getByText('Acercamiento de ejemplo: 0%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar demostración', exact: true }).click();
+  expect(escrituras).toEqual([]);
+});
+
+test('empresa también ve al técnico por WebSocket en su orden', async ({ page, request }) => {
+  const empresa = await acceso(request, 'empresa'), tecnico = await acceso(request, 'tecnico'), admin = await acceso(request, 'admin');
+  const orden = await crearOrden(request, empresa);
+  const mensajes = [];
+  page.on('websocket', ws => { if (ws.url().endsWith('/api/ws/seguimiento')) ws.on('framereceived', f => {
+    try { mensajes.push(JSON.parse(String(f.payload))); } catch {}
+  }); });
+  try {
+    expect((await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: true } })).ok()).toBeTruthy();
+    expect((await request.post(`/api/tecnicos/servicios/${orden}/aceptar`, { headers: tecnico, data: {} })).ok()).toBeTruthy();
+    const inicio = await request.post(`/api/tecnicos/servicios/${orden}/gps`, { headers: tecnico,
+      data: { plataforma: 'web', segundoPlano: false } });
+    expect(inicio.ok()).toBeTruthy();
+    const { sesion } = await inicio.json();
+    expect((await request.post('/api/tecnicos/ubicacion', { headers: tecnico, data: {
+      sesion, latitud: -16.499, longitud: -68.136, precision: 10, capturadoEn: new Date().toISOString(),
+    } })).ok()).toBeTruthy();
+    await entrar(page, 'empresa');
+    await rotularDemo(page);
+    await page.getByRole('button', { name: 'Órdenes', exact: true }).click();
+    await page.getByRole('button', { name: new RegExp(`^Orden ${orden},`) }).click();
+    await expect(page.getByText('GPS reciente', { exact: true })).toBeVisible();
+    await expect.poll(() => mensajes.some(d => d.orden === orden && d.posicion?.latitud === -16.499)).toBe(true);
+  } finally { await cerrar(request, admin, orden); }
+});
+
+test('solicitud adaptable permite confirmar el centro con teclado sin GPS', async ({ page }, info) => {
+  await entrar(page, 'cliente');
+  await page.getByRole('button', { name: 'Servicios', exact: true }).click();
+  await page.getByRole('button', { name: 'Nueva solicitud', exact: true }).click();
+  await page.getByRole('radio', { name: /Plomería/ }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Descripción del problema', exact: true }).fill('Problema de grifería para prueba de accesibilidad.');
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  const mapa = page.getByRole('application', { name: 'Mapa del servicio', exact: true });
+  await mapa.focus();
+  await mapa.press('ArrowUp');
+  await page.getByRole('button', { name: 'Usar el centro del mapa', exact: true }).click();
+  await expect(page.getByText('Lugar marcado.', { exact: false })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('textbox', { name: 'Dirección o referencia', exact: true }).fill('Entrada principal, referencia de prueba accesible.');
+  const limites = await mapa.boundingBox();
+  expect(limites.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath('solicitud-movil.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByText('Punto confirmado en el mapa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar la solicitud', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar', exact: true }).click();
 });

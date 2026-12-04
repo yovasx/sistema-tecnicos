@@ -58,7 +58,7 @@ export function BotonPrimario({
       ) : (
         <View style={estilos.contenido}>
           <Texto
-            numberOfLines={1}
+            numberOfLines={2}
             style={[estilos.titulo, secundario ? estilos.tituloSecundario : null]}
           >
             {titulo}
@@ -76,6 +76,7 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
+    paddingVertical: 8,
   },
   escritorio: {
     minHeight: 44,
@@ -103,6 +104,7 @@ const estilos = StyleSheet.create({
   },
   titulo: {
     flexShrink: 1,
+    textAlign: 'center',
     fontFamily: fuentes.etiqueta,
     fontSize: tamanos.cuerpo,
     color: colores.superficie,

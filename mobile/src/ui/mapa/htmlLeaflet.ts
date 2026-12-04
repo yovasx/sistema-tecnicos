@@ -15,7 +15,7 @@ export function htmlLeaflet() {
  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""
  onerror="document.getElementById('aviso').textContent='No se pudo cargar Leaflet. Revisa tu conexión.'"></script>
 <script>
-var mapa, destino, tecnico, cliente, areas, extras, editable=false, centrado=false, centradoCliente=false, areasCentradas=false, claveExtras='';
+var mapa, destino, tecnico, cliente, animacionTecnico=0, ruta, ultimoEncuadre=-1, rutaCentrada=false, areas, extras, observarCentro=false, editable=false, centrado=false, centradoCliente=false, areasCentradas=false, claveExtras='';
 function etiqueta(s){var nodo=document.createElement('span');nodo.textContent=s;return nodo}
 function valido(p){return p&&Number.isFinite(p.latitud)&&Math.abs(p.latitud)<=90&&Number.isFinite(p.longitud)&&Math.abs(p.longitud)<=180}
 function avisar(p){var s=JSON.stringify(p);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else parent.postMessage(p,'*')}
@@ -26,9 +26,11 @@ window.actualizar=function(d){
   mapa=L.map('mapa').setView([d.destino.latitud,d.destino.longitud],15);
   L.tileLayer(${seguro(urlMosaicosMapa)},{maxZoom:19,attribution:${seguro(atribucionMapa)}}).addTo(mapa)
    .on('tileerror',function(){document.getElementById('aviso').textContent='No se pudo cargar el fondo del mapa.'});
-  mapa.on('click',function(e){if(editable)avisar({tipo:'punto',latitud:e.latlng.lat,longitud:e.latlng.lng})});
+   mapa.on('click',function(e){if(editable)avisar({tipo:'punto',latitud:e.latlng.lat,longitud:e.latlng.lng})});
+   mapa.on('moveend',function(){if(observarCentro){var c=mapa.getCenter();avisar({tipo:'centro',latitud:c.lat,longitud:c.lng})}});
  }
- editable=d.editable;
+  editable=d.editable;
+  observarCentro=d.observarCentro;
  var p=[d.destino.latitud,d.destino.longitud];
  if(!destino){
    destino=L.marker(p,{draggable:editable,icon:pin(),keyboard:false}).addTo(mapa);
@@ -39,7 +41,13 @@ window.actualizar=function(d){
    if(Math.abs(previo.lat-p[0])>1e-7||Math.abs(previo.lng-p[1])>1e-7)mapa.panTo(p);
  }
  if(destino.dragging){if(editable)destino.dragging.enable();else destino.dragging.disable()}
- destino.unbindTooltip().bindTooltip(etiqueta(d.etiquetaPunto||'Destino'));
+  destino.unbindTooltip().bindTooltip(etiqueta(d.etiquetaPunto||'Destino'));
+  var recorrido=(d.ruta||[]).filter(valido).map(function(p){return [p.latitud,p.longitud]});
+  if(recorrido.length>1){
+    if(!ruta)ruta=L.polyline(recorrido,{color:'#154b89',weight:6,opacity:0.85}).addTo(mapa);
+    else ruta.setLatLngs(recorrido);
+    ruta.setStyle({dashArray:d.rutaSimulada?'8 8':null});
+  }else if(ruta){mapa.removeLayer(ruta);ruta=null;rutaCentrada=false}
  if(areas)mapa.removeLayer(areas);
  areas=L.featureGroup().addTo(mapa);
  (d.areas||[]).forEach(function(a){
@@ -54,8 +62,18 @@ window.actualizar=function(d){
  if(valido(d.tecnico)){
   var t=[d.tecnico.latitud,d.tecnico.longitud];
   if(!tecnico)tecnico=L.circleMarker(t,{radius:9,color:'#1a8754',fillOpacity:1}).addTo(mapa).bindTooltip('Técnico');
-  else tecnico.setLatLng(t);
- } else if(tecnico){mapa.removeLayer(tecnico);tecnico=null}
+   else {
+     cancelAnimationFrame(animacionTecnico);
+     var marcador=tecnico,previo=tecnico.getLatLng(),inicio=performance.now();
+     function mover(ahora){
+       if(tecnico!==marcador)return;
+       var f=Math.min(1,(ahora-inicio)/900);
+       marcador.setLatLng([previo.lat+(t[0]-previo.lat)*f,previo.lng+(t[1]-previo.lng)*f]);
+       if(f<1)animacionTecnico=requestAnimationFrame(mover);
+     }
+     animacionTecnico=requestAnimationFrame(mover);
+   }
+ } else if(tecnico){cancelAnimationFrame(animacionTecnico);mapa.removeLayer(tecnico);tecnico=null}
  if(valido(d.cliente)){
   var c=[d.cliente.latitud,d.cliente.longitud];
   if(!cliente)cliente=L.circleMarker(c,{radius:9,color:'#2F6BFF',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(mapa).bindTooltip('Cliente');
@@ -68,7 +86,15 @@ window.actualizar=function(d){
   if(puntos.length>1)mapa.fitBounds(puntos,{padding:[40,40],maxZoom:16});
   centrado=centrado||valido(d.tecnico);
   centradoCliente=centradoCliente||valido(d.cliente);
- }
+  }
+  if(ultimoEncuadre!==(d.encuadre||0)||(ruta&&!rutaCentrada)){
+    var encuadre=L.latLngBounds([p]);
+    if(tecnico)encuadre.extend(tecnico.getLatLng());
+    if(cliente)encuadre.extend(cliente.getLatLng());
+    if(ruta)encuadre.extend(ruta.getBounds());
+    mapa.fitBounds(encuadre,{padding:[40,40],maxZoom:16});
+    ultimoEncuadre=d.encuadre||0;rutaCentrada=!!ruta;
+  }
  var lista=(d.marcadores||[]).filter(valido);
  var clave=JSON.stringify(lista);
  if(clave!==claveExtras){

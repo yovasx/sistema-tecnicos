@@ -18,6 +18,7 @@ import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
 import { SeguimientoClienteTecnico } from './SeguimientoClienteTecnico';
 import { AtencionLocal } from '../servicios/AtencionLocal';
 import { ReclamosServicio } from '../servicios/ReclamosServicio';
+import { useActualizacionVisible } from '../useActualizacionVisible';
 
 export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver: () => void }) {
   const c = useConsulta(async () => {
@@ -35,6 +36,7 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
   const [error, setError] = useState('');
   const bloqueo = useRef(false);
   const bloqueado = ocupado || gps.ocupado || edicionOperacion || edicionCalificacion || edicionAtencion || edicionReclamo || !!accion || !!confirmarGps;
+  useActualizacionVisible(c.actualizar, bloqueado || c.cargando, 10000);
   useCambiosSinGuardar(edicionOperacion || edicionCalificacion || !!accion || !!confirmarGps, ocupado || gps.ocupado);
   async function avanzar() {
     if (!accion || bloqueo.current) return;
@@ -62,11 +64,6 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
         <Texto>{d.descripcion}</Texto><Texto>{d.referencia}</Texto>
         <Texto variante="caption">Información privada del servicio asignado.</Texto>
       </Tarjeta>
-      <SeguimientoClienteTecnico orden={id} latitud={d.latitud} longitud={d.longitud} estadoOrden={d.enTrayecto ? 'en_camino' : d.estado} />
-      <AtencionLocal orden={id} modo="tecnico" onCambio={c.actualizar} onEdicion={setEdicionAtencion}
-        bloqueado={ocupado || gps.ocupado || edicionOperacion || edicionCalificacion || edicionReclamo || !!accion || !!confirmarGps} />
-      {['finalizado', 'cancelado'].includes(d.estado) ? <ReclamosServicio orden={id} onEdicion={setEdicionReclamo}
-        bloqueado={edicionAtencion || edicionOperacion || edicionCalificacion} /> : null}
       {d.enTrayecto ? <Tarjeta style={{ gap: 12 }}>
         <Texto variante="subtitulo">Compartir mi ubicación con el cliente</Texto>
         <Texto>{gps.mensaje || 'El GPS está desactivado. Se requiere tu autorización para este trayecto.'}</Texto>
@@ -91,6 +88,12 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
             onPress={() => setConfirmarGps(null)} />
         </> : null}
       </Tarjeta> : null}
+      <SeguimientoClienteTecnico orden={id} latitud={d.latitud} longitud={d.longitud}
+        estadoOrden={d.estado} enTrayecto={d.enTrayecto} />
+      <AtencionLocal orden={id} modo="tecnico" onCambio={c.actualizar} onEdicion={setEdicionAtencion}
+        bloqueado={ocupado || gps.ocupado || edicionOperacion || edicionCalificacion || edicionReclamo || !!accion || !!confirmarGps} />
+      {['finalizado', 'cancelado'].includes(d.estado) ? <ReclamosServicio orden={id} onEdicion={setEdicionReclamo}
+        bloqueado={edicionAtencion || edicionOperacion || edicionCalificacion} /> : null}
       {(['en_camino', 'en_diagnostico', 'en_reparacion'] as string[]).includes(d.estado) ? <Tarjeta style={{ gap: 12 }}>
         <Texto variante="subtitulo">Atención del servicio</Texto>
         {!autorizada && d.estado !== 'en_camino' ? <Aviso>El cliente debe aceptar una cotización vigente antes de iniciar o finalizar la reparación.

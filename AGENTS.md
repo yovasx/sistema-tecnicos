@@ -71,6 +71,8 @@ docker compose up -d --build     # desde la raíz; backend publicado en :9080
 
 ## Mobile
 
+- Seguimiento visual y rutas: `docs/mapa-seguimiento.md`. El mapa de participantes se abre durante el trayecto; GPS requiere consentimiento. POST `/api/ordenes/{id}/seguimiento/ruta` autoriza ambos participantes, usa posiciones del servidor y OSRM configurable (`RUTAS_OSRM_URL`, vacío desactiva); no guarda rutas ni admite coordenadas del cliente. No registrar URLs externas con coordenadas. Simulación interactiva solo desarrollo, prueba GPS emulado + WebSocket real en QA con video.
+
 Ver `mobile/AGENTS.md` para las reglas de Expo. Lo esencial:
 
 ```powershell

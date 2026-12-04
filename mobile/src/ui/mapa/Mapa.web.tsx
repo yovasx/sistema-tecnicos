@@ -26,7 +26,11 @@ export function Mapa(props: PropsMapa) {
   const propiedades = useRef(props);
   const destino = useRef<L.Marker | null>(null);
   const tecnico = useRef<L.CircleMarker | null>(null);
+  const animacionTecnico = useRef(0);
   const cliente = useRef<L.CircleMarker | null>(null);
+  const ruta = useRef<L.Polyline | null>(null);
+  const ultimoEncuadre = useRef(-1);
+  const rutaCentrada = useRef(false);
   const areas = useRef<L.FeatureGroup | null>(null);
   const marcadores = useRef<L.FeatureGroup | null>(null);
   const areasCentradas = useRef(false);
@@ -53,12 +57,20 @@ export function Mapa(props: PropsMapa) {
         longitud: evento.latlng.lng,
       });
     });
+    instancia.on('moveend', () => {
+      const centro = instancia.getCenter();
+      propiedades.current.onCambiarCentro?.({ latitud: centro.lat, longitud: centro.lng });
+    });
     return () => {
       instancia.remove();
       mapa.current = null;
       destino.current = null;
       tecnico.current = null;
+      cancelAnimationFrame(animacionTecnico.current);
       cliente.current = null;
+      ruta.current = null;
+      ultimoEncuadre.current = -1;
+      rutaCentrada.current = false;
       areas.current = null;
       marcadores.current = null;
       areasCentradas.current = false;
@@ -104,6 +116,12 @@ export function Mapa(props: PropsMapa) {
       else destino.current.dragging.disable();
     }
     destino.current.unbindTooltip().bindTooltip(etiqueta(actual.etiquetaPunto || 'Destino'));
+    const recorrido = (actual.ruta ?? []).filter(puntoValido).map(p => [p.latitud, p.longitud] as L.LatLngTuple);
+    if (recorrido.length > 1) {
+      if (!ruta.current) ruta.current = L.polyline(recorrido, { color: '#154b89', weight: 6, opacity: 0.85 }).addTo(instancia);
+      else ruta.current.setLatLngs(recorrido);
+      ruta.current.setStyle({ dashArray: actual.rutaSimulada ? '8 8' : undefined });
+    } else { ruta.current?.remove(); ruta.current = null; rutaCentrada.current = false; }
 
     areas.current?.remove();
     const grupoAreas = L.featureGroup().addTo(instancia);
@@ -146,8 +164,20 @@ export function Mapa(props: PropsMapa) {
         tecnico.current = L.circleMarker(ubicacion, {
           radius: 9, color: '#1a8754', fillOpacity: 1,
         }).addTo(instancia).bindTooltip('Técnico');
-      else tecnico.current.setLatLng(ubicacion);
+      else {
+        cancelAnimationFrame(animacionTecnico.current);
+        const marcador = tecnico.current, previo = marcador.getLatLng(), inicio = performance.now();
+        const mover = (ahora: number) => {
+          if (tecnico.current !== marcador) return;
+          const fraccion = Math.min(1, (ahora - inicio) / 900);
+          marcador.setLatLng([previo.lat + (ubicacion[0] - previo.lat) * fraccion,
+            previo.lng + (ubicacion[1] - previo.lng) * fraccion]);
+          if (fraccion < 1) animacionTecnico.current = requestAnimationFrame(mover);
+        };
+        animacionTecnico.current = requestAnimationFrame(mover);
+      }
     } else if (tecnico.current) {
+      cancelAnimationFrame(animacionTecnico.current);
       tecnico.current.remove();
       tecnico.current = null;
     }
@@ -169,6 +199,15 @@ export function Mapa(props: PropsMapa) {
       if (puntos.length > 1) instancia.fitBounds(puntos, { padding: [40, 40], maxZoom: 16 });
       centroTecnicoFijado.current ||= puntoValido(actual.tecnico);
       centroClienteFijado.current ||= puntoValido(actual.cliente);
+    }
+    if (ultimoEncuadre.current !== (actual.encuadre ?? 0) || (ruta.current && !rutaCentrada.current)) {
+      const limites = L.latLngBounds([punto]);
+      if (tecnico.current) limites.extend(tecnico.current.getLatLng());
+      if (cliente.current) limites.extend(cliente.current.getLatLng());
+      if (ruta.current) limites.extend(ruta.current.getBounds());
+      instancia.fitBounds(limites, { padding: [40, 40], maxZoom: 16 });
+      ultimoEncuadre.current = actual.encuadre ?? 0;
+      rutaCentrada.current = !!ruta.current;
     }
 
     const lista = (actual.marcadores ?? []).filter(puntoValido);
@@ -201,6 +240,9 @@ export function Mapa(props: PropsMapa) {
     props.tecnico?.longitud,
     props.cliente?.latitud,
     props.cliente?.longitud,
+    props.ruta,
+    props.rutaSimulada,
+    props.encuadre,
     props.onSeleccionar,
     props.areas,
     props.etiquetaPunto,
