@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
-import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, Seguimiento, SesionGpsCliente } from '../../domain/models/Hogar';
+import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, Seguimiento, SesionGpsCliente,
+  TipoCalificaciones, FilaCalificacion, EstadoCalificacion } from '../../domain/models/Hogar';
+import { Pagina } from '../../domain/models/Operacion';
 import { PerfilPropio } from '../../domain/models/Perfil';
 import { EvidenciaServicio } from '../../domain/models/SolicitudServicio';
 import { HogarRepository } from '../../domain/repositories/HogarRepository';
@@ -35,6 +37,14 @@ export class HogarApiRepository implements HogarRepository {
   }
   async calificar(orden: number, puntaje: number, comentario: string, tecnico = false) {
     try { await apiClient.post(`${tecnico ? '/api/tecnicos/ordenes' : '/api/ordenes'}/${orden}/calificacion`, { puntaje, comentario }); }
+    catch (e) { throw traducirError(e); }
+  }
+  async calificaciones(tipo: TipoCalificaciones, pagina: number) {
+    try { return (await apiClient.get<Pagina<FilaCalificacion>>('/api/perfil/calificaciones', { params: { tipo, pagina } })).data; }
+    catch (e) { throw traducirError(e); }
+  }
+  async estadoCalificacion(orden: number) {
+    try { return (await apiClient.get<EstadoCalificacion>(`/api/perfil/calificaciones/orden/${orden}`)).data; }
     catch (e) { throw traducirError(e); }
   }
   async foto(archivo: EvidenciaServicio) {

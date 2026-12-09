@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EditarPerfil, PerfilPropio } from '../../domain/models/Perfil';
-import { perfilRepository } from '../../infrastructure/di';
+import { perfilRepository, hogarRepository } from '../../infrastructure/di';
 import { ErrorApi } from '../../infrastructure/http/errores';
 import { useSesion } from '../../session/SesionProvider';
 import { useResponsive } from '../../theme/responsive';
@@ -21,11 +22,14 @@ import { FotoPerfil } from './FotoPerfil';
 import { DireccionesCliente } from './DireccionesCliente';
 import { ReputacionPropia } from './ReputacionPropia';
 import { ConfiguracionHogar } from './ConfiguracionHogar';
+import { useConsulta } from '../useConsulta';
+import { Estrellas } from '../../ui/Estrellas';
 
 const accesoVisible = { password: 'Contraseña Fixly', google: 'Google', google_y_password: 'Google y contraseña Fixly' };
 const rolVisible = { cliente: 'Cliente', tecnico: 'Técnico', administrador: 'Administrador' };
 const errorTexto = (e: unknown) => e instanceof Error ? e.message : 'No pudimos completar la operación.';
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } as const;
+type SeccionCuenta = 'resumen' | 'datos' | 'seguridad' | 'direcciones' | 'calificaciones' | 'profesional';
 
 /** Datos propios, no un CRUD administrativo ni una edición del expediente técnico. */
 export function MiCuentaScreen() {
@@ -36,10 +40,13 @@ export function MiCuentaScreen() {
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [vista, setVista] = useState<'consulta' | 'datos' | 'password'>('consulta');
+  const [seccion, setSeccion] = useState<SeccionCuenta>('resumen');
   const [vinculando, setVinculando] = useState(false);
   const [editandoDireccion, setEditandoDireccion] = useState(false);
   const [cambiandoFoto, setCambiandoFoto] = useState(false);
-  const interaccionSecundaria = vinculando || editandoDireccion || cambiandoFoto;
+  const [calificando, setCalificando] = useState(false);
+  const [guardandoPreferencias, setGuardandoPreferencias] = useState(false);
+  const interaccionSecundaria = vinculando || editandoDireccion || cambiandoFoto || calificando || guardandoPreferencias;
   useCambiosSinGuardar(false, cambiandoFoto);
   const peticion = useRef(0);
   const cargar = useCallback(async () => {
@@ -53,40 +60,81 @@ export function MiCuentaScreen() {
   }, [usuario?.id]);
   useEffect(() => { void cargar(); return () => { peticion.current++; }; }, [cargar]);
 
-  const contenido = <View style={{ gap: 24, width: '100%', maxWidth: 960 }}>
-    <Encabezado titulo="Mi cuenta" subtitulo="Tu información personal y las opciones de acceso a Fixly."
+  function abrirSeccion(destino: SeccionCuenta) {
+    if (vista !== 'consulta' || interaccionSecundaria) return;
+    setSeccion(destino); setMensaje('');
+  }
+  const secciones: [SeccionCuenta, string][] = [
+    ['resumen', 'Resumen de cuenta'], ['datos', 'Mis datos'], ['seguridad', 'Seguridad'],
+    ...(cuenta?.rol === 'cliente' && cuenta.tipoCliente === 'persona' ? [['direcciones', 'Direcciones'] as [SeccionCuenta, string]] : []),
+    ...(cuenta?.rol !== 'administrador' ? [['calificaciones', 'Calificaciones'] as [SeccionCuenta, string]] : []),
+    ...(cuenta?.rol === 'tecnico' ? [['profesional', 'Perfil profesional'] as [SeccionCuenta, string]] : []),
+  ];
+  const contenido = <View style={{ gap: 20, width: '100%', maxWidth: 1080 }}>
+    <Encabezado titulo="Mi cuenta" subtitulo="Tus datos, seguridad y calificaciones, en un solo lugar."
       derecha={vista === 'consulta' ? <BotonPrimario titulo="Actualizar perfil" variante="secundario"
         tamano="escritorio" deshabilitado={cargando || interaccionSecundaria} onPress={() => void cargar()} /> : undefined} />
     {error ? <Aviso tono="peligro">{error}</Aviso> : null}
     {mensaje ? <Aviso tono="exito">{mensaje}</Aviso> : null}
-    {editandoDireccion ? <Aviso>Guarda o cancela la dirección antes de editar otra sección de tu cuenta.</Aviso> : null}
+    {interaccionSecundaria || vista !== 'consulta' ? <Aviso>Termina o cancela la edición actual antes de cambiar de apartado. No perderás el borrador por abrir otra opción.</Aviso> : null}
     {cargando ? <ActivityIndicator color={colores.marca} /> : cuenta && cuenta.id === usuario?.id ? <>
-      <Tarjeta style={{ gap: 16 }}>
-        <View style={fila}><Chip texto={rolVisible[cuenta.rol]} tono="marca" />
-          {cuenta.tipoCliente === 'empresa' ? <Chip texto="Empresa" /> : null}
-          <Chip texto="Tu cuenta" /></View>
-        {vista === 'consulta' && !vinculando && !editandoDireccion && cuenta.rol !== 'administrador'
-          ? <FotoPerfil cuenta={cuenta} onCambio={setCuenta} onInteraccion={setCambiandoFoto} /> : null}
-        <Texto variante="titulo">{cuenta.razonSocial || `${cuenta.nombre} ${cuenta.apellido}`}</Texto>
-        <Texto color={colores.secundario}>{cuenta.email}</Texto>
-        <Texto variante="caption">El correo, el rol y el tipo de cuenta no se cambian desde este apartado.</Texto>
+      <Tarjeta style={{ gap: 16, borderColor: colores.infoLinea }}>
+        <View style={[fila, { alignItems: 'center' }]}>
+          <FotoPerfil key={cuenta.fotoUrl ?? 'sin-foto'} soloLectura cuenta={cuenta} onCambio={setCuenta} />
+          <View style={{ flex: 1, minWidth: 180, gap: 8 }}>
+            <View style={fila}><Chip texto={cuenta.tipoCliente === 'empresa' ? 'Cliente empresa' : rolVisible[cuenta.rol]} tono="marca" />
+              <Chip texto={accesoVisible[cuenta.acceso]} /></View>
+            <Texto variante="titulo">{cuenta.razonSocial || `${cuenta.nombre} ${cuenta.apellido}`}</Texto>
+            <Texto color={colores.secundario}>{cuenta.email}</Texto>
+            <Texto variante="caption">{cuenta.telefono || 'Agrega un teléfono de contacto desde Mis datos.'}</Texto>
+          </View>
+        </View>
+        {vista === 'consulta' && cuenta.rol !== 'administrador' ? <View style={fila}>
+          <BotonPrimario titulo="Editar mi información" deshabilitado={interaccionSecundaria} onPress={() => {
+            setMensaje(''); setSeccion('datos'); setVista('datos');
+          }} />
+          <BotonPrimario titulo="Ver mis calificaciones" variante="secundario" deshabilitado={interaccionSecundaria}
+            onPress={() => abrirSeccion('calificaciones')} />
+        </View> : null}
       </Tarjeta>
+      <View style={[fila, { gap: 8 }]}>
+        {secciones.map(([clave, titulo]) => <BotonPrimario key={clave} titulo={titulo} tamano="escritorio"
+          variante={seccion === clave ? 'primario' : 'secundario'} deshabilitado={vista !== 'consulta' || interaccionSecundaria}
+          onPress={() => abrirSeccion(clave)} />)}
+      </View>
       {vista === 'datos' ? <FormularioDatos key={cuenta.revision} cuenta={cuenta}
         onCancelar={() => setVista('consulta')}
         onGuardado={(d, m) => { setCuenta(d); setVista('consulta'); setMensaje(m); }} /> :
         vista === 'password' ? <FormularioPassword onCancelar={() => setVista('consulta')} /> : <>
-          <Tarjeta style={{ gap: 16 }}>
+          {seccion === 'resumen' ? <>
+            {cuenta.rol !== 'administrador' ? <ResumenCuenta onCalificaciones={() => abrirSeccion('calificaciones')} /> : null}
+            <View style={[fila, { alignItems: 'stretch' }]}>
+              <AccesoCuenta icono="person-outline" titulo="Datos y foto de perfil" detalle={cuenta.tipoCliente === 'empresa'
+                ? 'Edita el contacto, teléfono, razón social y NIT.' : 'Actualiza tu nombre, teléfono y foto.'}
+                onPress={() => abrirSeccion('datos')} />
+              <AccesoCuenta icono="shield-checkmark-outline" titulo="Protege tu acceso" detalle="Contraseña, acceso con Google y privacidad."
+                onPress={() => abrirSeccion('seguridad')} />
+              {cuenta.rol !== 'administrador' ? <AccesoCuenta icono="star-outline" titulo="Valora tus servicios"
+                detalle="Pendientes de calificar, valoraciones recibidas y enviadas." onPress={() => abrirSeccion('calificaciones')} /> : null}
+              {cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona' ? <AccesoCuenta icono="location-outline"
+                titulo="Tus lugares guardados" detalle="Agrega, edita o elige tu dirección predeterminada."
+                onPress={() => abrirSeccion('direcciones')} /> : null}
+            </View>
+          </> : null}
+          {seccion === 'datos' ? <Tarjeta style={{ gap: 16 }}>
             <Texto variante="subtitulo">Datos personales</Texto>
             <Dato etiqueta="Nombre y apellido" valor={`${cuenta.nombre} ${cuenta.apellido}`} />
             <Dato etiqueta="Teléfono" valor={cuenta.telefono} />
             {cuenta.tipoCliente === 'empresa' ? <>
               <Dato etiqueta="Razón social" valor={cuenta.razonSocial} /><Dato etiqueta="NIT" valor={cuenta.nit} />
             </> : null}
-            <BotonPrimario titulo="Editar mi información" tamano="escritorio"
-              deshabilitado={interaccionSecundaria}
-              onPress={() => { setMensaje(''); setVista('datos'); }} />
-          </Tarjeta>
-          <Tarjeta style={{ gap: 16 }}>
+            <Dato etiqueta="Correo de acceso" valor={cuenta.email} />
+            <Aviso>El correo, el rol y el tipo de cuenta no se cambian desde aquí.
+              {cuenta.rol === 'tecnico' && cuenta.estadoValidacion === 'aprobado' ? ' Tu identidad técnica aprobada requiere revisión documental; puedes actualizar el teléfono.' : ''}</Aviso>
+            {cuenta.rol !== 'administrador' ? <FotoPerfil key={cuenta.fotoUrl ?? 'sin-foto'} cuenta={cuenta} onCambio={setCuenta}
+              onInteraccion={setCambiandoFoto} /> : null}
+          </Tarjeta> : null}
+          {seccion === 'seguridad' ? <Tarjeta style={{ gap: 16 }}>
             <Texto variante="subtitulo">Acceso y seguridad</Texto>
             <Dato etiqueta="Método de acceso" valor={accesoVisible[cuenta.acceso]} />
             {cuenta.acceso === 'google' ? <Aviso titulo="Ingresas con Google">
@@ -100,14 +148,13 @@ export function MiCuentaScreen() {
             </>}
             {!editandoDireccion && !cambiandoFoto && cuenta.acceso === 'password' && (cuenta.rol === 'tecnico' || (cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona')) ?
               <VincularGoogle onInteraccion={setVinculando} onVinculado={() => { void cargar(); }} /> : null}
-          </Tarjeta>
-          {cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona' && !vinculando && !cambiandoFoto ? <>
-            <DireccionesCliente onEdicion={setEditandoDireccion} />
-            {!editandoDireccion ? <ConfiguracionHogar /> : null}
-            <ReputacionPropia />
-          </> : null}
-          {cuenta.rol === 'tecnico' && !vinculando && !cambiandoFoto ? <ReputacionPropia /> : null}
-          {cuenta.rol === 'tecnico' ? <Tarjeta style={{ gap: 16 }}>
+          </Tarjeta> : null}
+          {seccion === 'seguridad' && cuenta.rol === 'cliente' && !vinculando ?
+            <ConfiguracionHogar onEdicion={setGuardandoPreferencias} /> : null}
+          {seccion === 'direcciones' && cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona' ?
+            <DireccionesCliente onEdicion={setEditandoDireccion} /> : null}
+          {seccion === 'calificaciones' && cuenta.rol !== 'administrador' ? <ReputacionPropia onEdicion={setCalificando} /> : null}
+          {seccion === 'profesional' && cuenta.rol === 'tecnico' ? <Tarjeta style={{ gap: 16 }}>
             <Texto variante="subtitulo">Perfil profesional</Texto>
             <Dato etiqueta="Validación documental" valor={cuenta.estadoValidacion || 'Sin expediente registrado'} />
             <Dato etiqueta="Especialidades registradas" valor={cuenta.especialidades.join(', ') || 'Sin especialidades registradas'} />
@@ -124,6 +171,39 @@ export function MiCuentaScreen() {
       {contenido}
     </ScrollView>
   </SafeAreaView></ContenedorApp>;
+}
+
+function AccesoCuenta({ icono, titulo, detalle, onPress }: {
+  icono: keyof typeof Ionicons.glyphMap; titulo: string; detalle: string; onPress: () => void;
+}) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={titulo} onPress={onPress}
+    style={({ pressed }) => ({ flexGrow: 1, flexBasis: 240, minWidth: 200, opacity: pressed ? 0.75 : 1 })}>
+    <Tarjeta style={{ flex: 1, gap: 12 }}>
+      <Ionicons name={icono} size={26} color={colores.marca} />
+      <Texto variante="cuerpoFuerte">{titulo}</Texto><Texto variante="caption">{detalle}</Texto>
+      <Texto variante="etiqueta" color={colores.marca}>Abrir →</Texto>
+    </Tarjeta>
+  </Pressable>;
+}
+function ResumenCuenta({ onCalificaciones }: { onCalificaciones: () => void }) {
+  const c = useConsulta(() => hogarRepository.reputacion());
+  return <Tarjeta style={{ gap: 14 }}>
+    <Texto variante="subtitulo">Tu actividad en Fixly</Texto>
+    {c.cargando ? <ActivityIndicator color={colores.marca} /> : c.error ? <>
+      <Aviso tono="advertencia">{c.error}</Aviso>
+      <BotonPrimario titulo="Reintentar resumen de cuenta" variante="secundario" onPress={c.actualizar} />
+    </> : c.datos ? <>
+      <View style={[fila, { justifyContent: 'space-between' }]}>
+        {[[c.datos.ordenesFinalizadas, 'Servicios finalizados'], [c.datos.pendientes, 'Pendientes de calificar'],
+          [c.datos.emitidas, 'Valoraciones enviadas']].map(([valor, etiqueta]) =>
+          <View key={etiqueta} style={{ minWidth: 150, gap: 4 }}><Texto variante="display">{valor}</Texto><Texto variante="caption">{etiqueta}</Texto></View>)}
+      </View>
+      {c.datos.total ? <View style={{ gap: 6 }}><Estrellas valor={c.datos.promedio} />
+        <Texto>{c.datos.promedio.toFixed(1)} / 5 · {c.datos.total} valoraciones recibidas</Texto></View>
+        : <Texto variante="caption">Aún no recibiste valoraciones. El promedio aparecerá cuando existan calificaciones reales.</Texto>}
+      {c.datos.pendientes > 0 ? <BotonPrimario titulo="Calificar mis servicios finalizados" onPress={onCalificaciones} /> : null}
+    </> : null}
+  </Tarjeta>;
 }
 
 function FormularioDatos({ cuenta, onCancelar, onGuardado }: {

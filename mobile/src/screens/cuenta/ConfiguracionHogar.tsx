@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { operacionRepository } from '../../infrastructure/di';
 import { useConsulta } from '../useConsulta';
@@ -8,12 +8,13 @@ import { Aviso } from '../../ui/Aviso';
 import { BotonPrimario } from '../../ui/BotonPrimario';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
 
-export function ConfiguracionHogar() {
+export function ConfiguracionHogar({ onEdicion }: { onEdicion?: (v: boolean) => void }) {
   const c = useConsulta(() => operacionRepository.preferencias());
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const bloqueo = useRef(false);
   useCambiosSinGuardar(false, ocupado);
+  useEffect(() => { onEdicion?.(ocupado); return () => onEdicion?.(false); }, [ocupado, onEdicion]);
   async function cambiar(permitirGps: boolean) {
     if (!c.datos || bloqueo.current) return;
     bloqueo.current = true; setOcupado(true); setError('');
@@ -29,7 +30,7 @@ export function ConfiguracionHogar() {
       <Texto>Permitir GPS puntual en mis formularios</Texto>
     </View>
     <Texto variante="caption">No activa rastreo. La ubicación solo se consulta al pulsar Usar mi ubicación y aceptar el permiso.
-      Siempre puedes ingresar coordenadas o elegir el punto en el mapa.</Texto>
+      Siempre puedes elegir el punto en el mapa sin usar GPS.</Texto>
     {error || c.error ? <Aviso tono="peligro">{error || c.error}</Aviso> : null}
     <BotonPrimario titulo="Actualizar preferencias" variante="secundario" deshabilitado={ocupado || c.cargando}
       onPress={() => { setError(''); c.actualizar(); }} />

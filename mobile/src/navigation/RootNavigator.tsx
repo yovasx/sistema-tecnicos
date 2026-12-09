@@ -145,7 +145,7 @@ function TabsClientePersona() {
         component={NotificacionesCliente}
         options={{ title: 'Notif.' }}
       />
-      <Tab.Screen name="Perfil" component={PerfilCliente} options={{ title: 'Perfil' }} />
+      <Tab.Screen name="Perfil" component={PerfilCliente} options={{ title: 'Cuenta' }} />
     </Tab.Navigator>
   );
 }
@@ -161,7 +161,7 @@ function TabsEmpresa() {
         component={FacturacionEmpresa}
         options={{ title: 'Costos' }}
       />
-      <Tab.Screen name="Perfil" component={PerfilEmpresa} options={{ title: 'Perfil' }} />
+      <Tab.Screen name="Perfil" component={PerfilEmpresa} options={{ title: 'Cuenta' }} />
     </Tab.Navigator>
   );
 }
@@ -173,7 +173,7 @@ function TabsTecnico() {
       <Tab.Screen name="Servicios" component={ServiciosTecnico} options={{ title: 'Servicios' }} />
       <Tab.Screen name="Cobertura" component={CoberturaTecnico} options={{ title: 'Cobertura' }} />
       <Tab.Screen name="Notificaciones" component={NotificacionesCliente} options={{ title: 'Notif.' }} />
-      <Tab.Screen name="Perfil" component={PerfilTecnico} options={{ title: 'Perfil' }} />
+      <Tab.Screen name="Perfil" component={PerfilTecnico} options={{ title: 'Cuenta' }} />
     </Tab.Navigator>
   );
 }

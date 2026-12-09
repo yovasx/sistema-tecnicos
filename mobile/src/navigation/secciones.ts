@@ -53,7 +53,7 @@ export function seccionesClientePersona(): Seccion[] {
       icono: 'notifications',
       pantalla: NotificacionesCliente,
     },
-    { clave: 'perfil', titulo: 'Perfil', icono: 'person', pantalla: PerfilCliente },
+    { clave: 'perfil', titulo: 'Mi cuenta', icono: 'person', pantalla: PerfilCliente },
   ];
 }
 
@@ -65,7 +65,7 @@ export function seccionesEmpresa(): Seccion[] {
     { clave: 'agenda', titulo: 'Agenda', icono: 'calendar', pantalla: AgendaScreen },
     { clave: 'facturacion', titulo: 'Costos autorizados', icono: 'receipt', pantalla: FacturacionEmpresa },
     { clave: 'notificaciones', titulo: 'Notificaciones', icono: 'notifications', pantalla: NotificacionesCliente },
-    { clave: 'perfil', titulo: 'Perfil', icono: 'person', pantalla: PerfilEmpresa },
+    { clave: 'perfil', titulo: 'Mi cuenta', icono: 'person', pantalla: PerfilEmpresa },
   ];
 }
 
@@ -76,7 +76,7 @@ export function seccionesTecnico(): Seccion[] {
     { clave: 'servicios', titulo: 'Servicios', icono: 'construct', pantalla: ServiciosTecnico },
     { clave: 'cobertura', titulo: 'Mi cobertura', icono: 'map', pantalla: CoberturaTecnico },
     { clave: 'notificaciones', titulo: 'Notificaciones', icono: 'notifications', pantalla: NotificacionesCliente },
-    { clave: 'perfil', titulo: 'Perfil', icono: 'person', pantalla: PerfilTecnico },
+    { clave: 'perfil', titulo: 'Mi cuenta', icono: 'person', pantalla: PerfilTecnico },
   ];
 }
 

@@ -12,9 +12,17 @@ export interface Reputacion {
   total: number;
   ordenesFinalizadas: number;
   ordenesCanceladas: number;
+  pendientes: number;
+  emitidas: number;
   recibidas: { id: number; puntaje: number; comentario: string | null;
     categoria: string; autor: string | null; registradoEn: string }[];
 }
+export type TipoCalificaciones = 'pendientes' | 'recibidas' | 'emitidas';
+export interface FilaCalificacion {
+  orden: number; categoria: string; contraparte: string; puntaje: number | null;
+  comentario: string | null; fecha: string | null;
+}
+export interface EstadoCalificacion { orden: number; permitida: boolean; puntaje: number | null; comentario: string | null }
 export interface Seguimiento {
   orden: number;
   estado: string;
