@@ -15,6 +15,16 @@ public class ComunicacionController {
     public ComunicacionController(ComunicacionService servicio) { this.servicio=servicio; }
     public record NuevoMensaje(@NotNull(message="La clave del mensaje no es válida.") UUID clave,
         @NotBlank(message="Escribe un mensaje.") @Size(max=2000,message="Usa hasta 2000 caracteres.") String contenido) {}
+    public record Lectura(@NotNull(message="Selecciona el mensaje leído.") @Positive(message="Selecciona el mensaje leído.") Long hasta) {}
+    @GetMapping("/api/conversaciones") public ResponseEntity<?> conversaciones(@AuthenticationPrincipal UsuarioAutenticado u,
+        @RequestParam(defaultValue="0") int pagina) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.conversaciones(u.id(),pagina));
+    }
+    @PatchMapping("/api/servicios/{id}/mensajes/leer") public ResponseEntity<Void> leerMensajes(@AuthenticationPrincipal UsuarioAutenticado u,
+        @PathVariable long id,@Valid @RequestBody Lectura r) {
+        servicio.leerMensajes(u.id(),id,r.hasta());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
     @GetMapping("/api/notificaciones") public ResponseEntity<?> notificaciones(@AuthenticationPrincipal UsuarioAutenticado u,
         @RequestParam(defaultValue="0") int pagina) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.notificaciones(u.id(),pagina)); }
     @PatchMapping("/api/notificaciones/{id}/leer") public ResponseEntity<Void> leer(@AuthenticationPrincipal UsuarioAutenticado u,@PathVariable long id) {

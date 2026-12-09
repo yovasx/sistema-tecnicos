@@ -1,6 +1,6 @@
 import { OperacionRepository } from '../../domain/repositories/OperacionRepository';
 import { PanelTecnicoDatos, Pagina, ServicioTecnico, DetalleTecnico, Cotizacion, ItemCotizacion,
-  Liquidacion, Notificacion, Conversacion, Preferencias, SesionGps } from '../../domain/models/Operacion';
+  Liquidacion, Notificacion, Conversacion, ResumenConversacion, Preferencias, SesionGps } from '../../domain/models/Operacion';
 import { apiClient } from './apiClient';
 import { traducirError } from './errores';
 
@@ -37,6 +37,10 @@ export class OperacionApiRepository implements OperacionRepository {
     try { await apiClient.patch(`/api/notificaciones/${id}/leer`); } catch (e) { throw traducirError(e); }
   }
   mensajes(id: number, antes = 0) { return this.get<Conversacion>(`/api/servicios/${id}/mensajes?antes=${antes}`); }
+  conversaciones(pagina: number) { return this.get<Pagina<ResumenConversacion>>(`/api/conversaciones?pagina=${pagina}`); }
+  async leerMensajes(id: number, hasta: number) {
+    try { await apiClient.patch(`/api/servicios/${id}/mensajes/leer`, { hasta }); } catch (e) { throw traducirError(e); }
+  }
   enviar(id: number, clave: string, contenido: string) { return this.post(`/api/servicios/${id}/mensajes`, { clave, contenido }); }
   preferencias() { return this.get<Preferencias>('/api/perfil/preferencias'); }
   async guardarPreferencias(p: Preferencias) {

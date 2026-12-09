@@ -1,6 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, View } from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Cotizacion, ItemCotizacion } from '../../domain/models/Operacion';
 import { operacionRepository } from '../../infrastructure/di';
@@ -13,6 +12,7 @@ import { BotonPrimario } from '../../ui/BotonPrimario';
 import { CampoTexto } from '../../ui/CampoTexto';
 import { fechaHoraBolivia, bolivianos } from '../../ui/formato';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
+import { ConversacionServicio } from './ConversacionServicio';
 
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } as const;
 const textoError = (e: unknown) => e instanceof Error ? e.message : 'No pudimos completar la operación.';
@@ -20,11 +20,11 @@ const incierta = (e: unknown) => !(e instanceof ErrorApi) || !e.estado || e.esta
 export function OperacionDelServicio({ orden, tecnico, estado, onCambio, onEdicion, bloqueado = false, actualizacion = '' }: {
   orden: number; tecnico: boolean; estado: string; onCambio: () => void; onEdicion: (activa: boolean) => void; bloqueado?: boolean; actualizacion?: string;
 }) {
-  const [modo, setModo] = useState<'cotizaciones' | 'chat' | null>(null);
+  const [modo, setModo] = useState<'cotizaciones' | 'chat' | null>('chat');
   const [editando, setEditando] = useState(false);
   useEffect(() => { onEdicion(editando); return () => onEdicion(false); }, [editando, onEdicion]);
   return <Tarjeta style={{ gap: 16 }}>
-    <Texto variante="subtitulo">Comunicación y cotizaciones</Texto>
+    <Texto variante="subtitulo">Chat y cotizaciones</Texto>
     <View style={fila}>
       <BotonPrimario titulo={modo === 'cotizaciones' ? 'Cerrar cotizaciones' : 'Ver cotizaciones'}
         variante="secundario" deshabilitado={editando || bloqueado} onPress={() => setModo(m => m === 'cotizaciones' ? null : 'cotizaciones')} />
@@ -33,7 +33,7 @@ export function OperacionDelServicio({ orden, tecnico, estado, onCambio, onEdici
     </View>
     {modo === 'cotizaciones' ? <Cotizaciones orden={orden} tecnico={tecnico} estado={estado} actualizacion={actualizacion}
       onCambio={onCambio} onEdicion={setEditando} /> : null}
-    {modo === 'chat' ? <Conversacion orden={orden} onEdicion={setEditando} /> : null}
+    {modo === 'chat' ? <ConversacionServicio key={orden} orden={orden} onEdicion={setEditando} /> : null}
   </Tarjeta>;
 }
 
@@ -95,7 +95,6 @@ function Cotizaciones({ orden, tecnico, estado, onCambio, onEdicion, actualizaci
       deshabilitado={ocupado || c.cargando} onPress={() => setEditar(true)} /> : null}
   </View>;
 }
-
 interface Linea { tipo: string; descripcion: string; cantidad: string; precio: string }
 const linea = (): Linea => ({ tipo: 'mano_obra', descripcion: '', cantidad: '1', precio: '' });
 function EditorCotizacion({ orden, onCerrar, onEnviada, onEdicion }: {
@@ -163,69 +162,5 @@ function EditorCotizacion({ orden, onCerrar, onEnviada, onEdicion }: {
       <BotonPrimario titulo={salida ? 'Confirmar descarte' : 'Cancelar cotización'} variante="secundario"
         deshabilitado={ocupado} onPress={() => (sucio || incierto) && !salida ? setSalida(true) : onCerrar()} />
     </View>
-  </View>;
-}
-
-function Conversacion({ orden, onEdicion }: { orden: number; onEdicion: (v: boolean) => void }) {
-  const nav = useContext(NavigationContext);
-  const [antes, setAntes] = useState(0);
-  const c = useConsulta(() => operacionRepository.mensajes(orden, antes), [orden, antes]);
-  const consulta = useRef(c); consulta.current = c;
-  const [contenido, setContenido] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-  const [incierto, setIncierto] = useState(false);
-  const [salida, setSalida] = useState(false);
-  const [error, setError] = useState('');
-  const clave = useRef<string | null>(null);
-  const bloqueo = useRef(false);
-  useCambiosSinGuardar(!!contenido || incierto, ocupado);
-  useEffect(() => { onEdicion(!!contenido || ocupado || incierto); return () => onEdicion(false); }, [contenido, ocupado, incierto, onEdicion]);
-  useEffect(() => {
-    if (antes) return;
-    const t = setInterval(() => {
-      if (!consulta.current.cargando && (nav?.isFocused() ?? true) && AppState.currentState === 'active'
-        && (Platform.OS !== 'web' || !document.hidden)) consulta.current.actualizar();
-    }, 5000);
-    return () => clearInterval(t);
-  }, [antes, nav]);
-  async function enviar() {
-    if (bloqueo.current || !contenido.trim()) return;
-    bloqueo.current = true; setOcupado(true); setError('');
-    try {
-      clave.current ??= Crypto.randomUUID();
-      await operacionRepository.enviar(orden, clave.current, contenido.trim());
-      setContenido(''); setIncierto(false); clave.current = null; setAntes(0); c.actualizar();
-    } catch (e) { setError(textoError(e)); setIncierto(incierta(e)); }
-    finally { bloqueo.current = false; setOcupado(false); }
-  }
-  return <View style={{ gap: 12 }}>
-    <Texto variante="subtitulo">Conversación privada del servicio</Texto>
-    {c.error || error ? <Aviso tono="peligro">{c.error || error}</Aviso> : null}
-    {c.cargando && !c.datos ? <ActivityIndicator /> : null}
-    {c.datos?.mensajes.map(m => <Tarjeta key={m.id} style={{ gap: 6 }}>
-      <Texto variante="cuerpoFuerte">{m.tipo === 'sistema' ? 'Actualización del servicio' : m.propio ? 'Tú' : 'Contraparte del servicio'}</Texto>
-      <Texto>{m.contenido}</Texto><Texto variante="caption">{fechaHoraBolivia(m.enviadoEn)}</Texto>
-      {m.contieneContacto ? <Texto variante="caption">Evita compartir datos personales o de contacto fuera de lo necesario para el servicio.</Texto> : null}
-    </Tarjeta>)}
-    <View style={fila}>
-      {c.datos?.hayAnteriores ? <BotonPrimario titulo="Ver mensajes anteriores" variante="secundario"
-        deshabilitado={ocupado || c.cargando} onPress={() => setAntes(c.datos!.mensajes[0].id)} /> : null}
-      <BotonPrimario titulo={antes ? 'Volver a mensajes recientes' : 'Actualizar conversación'} variante="secundario"
-        deshabilitado={ocupado || c.cargando} onPress={() => { setAntes(0); c.actualizar(); }} />
-    </View>
-    {c.datos?.abierta || contenido ? <>
-      <CampoTexto etiqueta="Mensaje al participante del servicio" value={contenido} onChangeText={setContenido}
-        multiline maxLength={2000} editable={!ocupado && !incierto && !!c.datos?.abierta} />
-      {incierto ? <Aviso tono="advertencia">No se confirmó el envío. Reintenta el mismo mensaje para evitar duplicados.</Aviso> : null}
-      <View style={fila}>
-        <BotonPrimario titulo={incierto ? 'Reintentar mensaje' : 'Enviar mensaje'} cargando={ocupado}
-          deshabilitado={!contenido.trim() || (!c.datos?.abierta && !incierto)} onPress={() => void enviar()} />
-        {contenido ? <BotonPrimario titulo={salida ? 'Confirmar descarte del mensaje' : 'Descartar borrador del mensaje'}
-          variante="secundario" deshabilitado={ocupado} onPress={() => {
-            if (!salida) { setSalida(true); return; }
-            setContenido(''); setIncierto(false); setSalida(false); clave.current = null;
-          }} /> : null}
-      </View>
-    </> : c.datos ? <Texto>La conversación está cerrada. Puedes consultar su historial.</Texto> : null}
   </View>;
 }

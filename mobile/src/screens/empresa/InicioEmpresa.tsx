@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { View } from 'react-native';
+import { BandejaConversaciones } from '../servicios/BandejaConversaciones';
 import { useSesion } from '../../session/SesionProvider';
 import { useSolicitudServicio } from '../../session/SolicitudServicioProvider';
 import { solicitudesRepository, gestionLocalRepository } from '../../infrastructure/di';
@@ -12,6 +14,7 @@ import { Aviso } from '../../ui/Aviso';
 import { bolivianos } from '../../ui/formato';
 
 export function InicioEmpresa() {
+  const [mensajes, setMensajes] = useState(false);
   const { usuario } = useSesion();
   const { abrir } = useSolicitudServicio();
   const c = useConsulta(async () => ({
@@ -22,6 +25,9 @@ export function InicioEmpresa() {
     <Encabezado titulo={usuario?.razonSocial ?? usuario?.nombre ?? 'Mi empresa'}
       subtitulo={`Mantenimiento para tus instalaciones · NIT ${usuario?.nit ?? 'No registrado'}`} />
     <BotonPrimario titulo="Solicitar atención técnica" onPress={() => abrir()} />
+    <BotonPrimario titulo={mensajes ? 'Mensajes abiertos' : 'Mensajes con mis técnicos'} variante="secundario"
+      onPress={() => setMensajes(true)} deshabilitado={mensajes} />
+    {mensajes ? <BandejaConversaciones /> : null}
     <Aviso>Tu cuenta es la responsable de autorizar cotizaciones. Organiza tus equipos por sucursal y conserva
       el historial de cada reparación. No se emiten facturas fiscales ni se confirman pagos desde este sistema.</Aviso>
     {c.error ? <Aviso tono="peligro">{c.error}</Aviso> : null}

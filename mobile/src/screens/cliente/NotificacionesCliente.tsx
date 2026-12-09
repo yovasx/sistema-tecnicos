@@ -9,6 +9,8 @@ import { Aviso } from '../../ui/Aviso';
 import { BotonPrimario } from '../../ui/BotonPrimario';
 import { fechaHoraBolivia } from '../../ui/formato';
 import { useConsulta } from '../useConsulta';
+import { useActualizacionVisible } from '../useActualizacionVisible';
+import { BandejaConversaciones } from '../servicios/BandejaConversaciones';
 
 /** Bandeja real de la cuenta; no aparenta tener push ni correo operativo. */
 export function NotificacionesCliente() {
@@ -17,6 +19,7 @@ export function NotificacionesCliente() {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const bloqueo = useRef(false);
+  useActualizacionVisible(consulta.actualizar, ocupado || consulta.cargando, 5000);
   async function leer(id: number) {
     if (bloqueo.current) return;
     bloqueo.current = true; setOcupado(true); setError('');
@@ -25,7 +28,9 @@ export function NotificacionesCliente() {
     finally { bloqueo.current = false; setOcupado(false); }
   }
   return <MarcoContenido>
-    <Encabezado titulo="Notificaciones" subtitulo="Novedades reales de tus servicios dentro de Fixly." />
+    <Encabezado titulo="Notificaciones" subtitulo="Conversaciones y novedades de tus servicios dentro de Fixly." />
+    <BandejaConversaciones />
+    <Texto variante="subtitulo">Novedades del servicio</Texto>
     <Texto variante="caption">Esta bandeja no activa notificaciones push ni mensajes por correo.</Texto>
     {consulta.error || error ? <Aviso tono="peligro">{consulta.error || error}</Aviso> : null}
     <BotonPrimario titulo="Actualizar notificaciones" variante="secundario" deshabilitado={ocupado || consulta.cargando} onPress={consulta.actualizar} />

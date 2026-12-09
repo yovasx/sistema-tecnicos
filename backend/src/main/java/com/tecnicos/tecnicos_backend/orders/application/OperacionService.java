@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.ArrayList;
 
 /** Orquestación; las decisiones y transiciones se ejecutan en funciones SQL. */
 @Service
@@ -35,6 +36,18 @@ public class OperacionService {
         String disponibilidad=jdbc.queryForObject("SELECT disponibilidad::text FROM identity.perfiles_tecnico WHERE usuario_id=?",String.class,id);
         long finalizados=jdbc.queryForObject("SELECT count(*) FROM orders.ordenes_servicio WHERE tecnico_id=? AND estado='finalizado'",Long.class,id);
         long activos=jdbc.queryForObject("SELECT count(*) FROM orders.ordenes_servicio WHERE tecnico_id=? AND estado NOT IN ('finalizado','cancelado')",Long.class,id);
+        var motivos=new ArrayList<String>();
+        if(!disponibilidad.equals("disponible")) motivos.add(disponibilidad.equals("ocupado")
+            ? "Estás atendiendo una visita. Termínala o registra su pausa antes de tomar otra atención."
+            : "Estás fuera de servicio. Activa tu disponibilidad para recibir solicitudes.");
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM identity.tecnico_especialidades e JOIN orders.categorias_servicio c ON c.id=e.categoria_id
+              WHERE e.tecnico_id=? AND c.activa)
+            """,Boolean.class,id))) motivos.add("No tienes especialidades activas. Solicita revisión de coordinación.");
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM geo.zonas_cobertura WHERE tecnico_id=? AND activo)",Boolean.class,id)))
+            motivos.add("No tienes cobertura vigente. Revisa Mi cobertura y su aprobación.");
+        if(disponibilidad.equals("disponible") && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT orders.tecnico_sin_ocupacion(?)",Boolean.class,id)))
+            motivos.add("Tu visita activa o una reserva próxima impide aceptar una atención inmediata. Consulta tu agenda.");
         var ofertas=jdbc.query("""
             SELECT f.id oferta,o.id orden,c.nombre categoria,o.tarifa_urgencia,f.distancia_metros,
               f.enviada_en,f.expira_en
@@ -43,10 +56,15 @@ public class OperacionService {
             JOIN orders.categorias_servicio c ON c.id=o.categoria_id AND c.activa
             WHERE f.tecnico_id=? AND f.estado='enviada' AND f.expira_en>clock_timestamp()
               AND o.estado='solicitado' AND o.tecnico_id IS NULL
+              AND orders.tecnico_compatible(o.id,?) AND orders.tecnico_sin_ocupacion(?)
+              AND ?='disponible'
+              AND EXISTS(SELECT 1 FROM orders.busquedas_servicio b WHERE b.orden_id=o.id AND b.estado='buscando'
+                AND b.hasta>clock_timestamp() AND b.intento=f.intento)
+              AND NOT EXISTS(SELECT 1 FROM orders.visitas v WHERE v.orden_id=o.id AND v.estado IN ('propuesta','programada'))
             ORDER BY f.expira_en,f.id LIMIT 20
             """,(r,n)->new Oferta(r.getLong("oferta"),r.getLong("orden"),r.getString("categoria"),
                 r.getBoolean("tarifa_urgencia"),r.getBigDecimal("distancia_metros"),
-                r.getObject("enviada_en",OffsetDateTime.class),r.getObject("expira_en",OffsetDateTime.class)),id);
+                r.getObject("enviada_en",OffsetDateTime.class),r.getObject("expira_en",OffsetDateTime.class)),id,id,id,disponibilidad);
         var candidatos=jdbc.query("""
             SELECT o.id,c.nombre categoria,o.estado::text,o.tarifa_urgencia,o.creado_en
             FROM orders.ordenes_servicio o JOIN orders.categorias_servicio c ON c.id=o.categoria_id AND c.activa
@@ -63,7 +81,15 @@ public class OperacionService {
                ORDER BY o.tarifa_urgencia DESC,o.creado_en,o.id LIMIT 30
             """,(r,n)->new Servicio(r.getLong("id"),r.getString("categoria"),r.getString("estado"),
                 r.getBoolean("tarifa_urgencia"),r.getObject("creado_en",OffsetDateTime.class)),id,id,id,disponibilidad,id);
-        return new TecnicoPanel(disponibilidad,finalizados,activos,ofertas,candidatos);
+        var enCurso=jdbc.query("""
+            SELECT o.id,c.nombre categoria,o.estado::text,o.tarifa_urgencia,o.creado_en
+            FROM orders.ordenes_servicio o JOIN orders.categorias_servicio c ON c.id=o.categoria_id
+            WHERE o.tecnico_id=? AND o.estado NOT IN ('finalizado','cancelado')
+            ORDER BY EXISTS(SELECT 1 FROM orders.visitas v WHERE v.orden_id=o.id AND v.estado IN ('en_camino','en_atencion')) DESC,
+              o.creado_en,o.id LIMIT 5
+            """,(r,n)->new Servicio(r.getLong("id"),r.getString("categoria"),r.getString("estado"),
+                r.getBoolean("tarifa_urgencia"),r.getObject("creado_en",OffsetDateTime.class)),id);
+        return new TecnicoPanel(disponibilidad,finalizados,activos,ofertas,candidatos,new Recepcion(motivos.isEmpty(),motivos),enCurso);
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Pagina<Servicio> servicios(long id,int pagina) {
@@ -102,7 +128,8 @@ public class OperacionService {
     @Transactional public void tomar(long orden) {
         auditoria.aplicarEnTransaccion();
         if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT orders.tomar_servicio(?)",Boolean.class,orden)))
-            throw new ApiException(HttpStatus.CONFLICT,"SERVICIO_NO_DISPONIBLE","La solicitud ya fue asignada.");
+            throw new ApiException(HttpStatus.CONFLICT,"SERVICIO_NO_DISPONIBLE",
+                "No se pudo aceptar: la solicitud pudo cambiar o ya no coincide con tu disponibilidad, cobertura o agenda. Actualiza el panel.");
     }
     /** Acepta una oferta despachada por el match; la base resuelve la carrera. */
     @Transactional public void aceptarOferta(long tecnico,long oferta) {

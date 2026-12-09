@@ -205,6 +205,7 @@ export function Mapa(props: PropsMapa) {
       if (tecnico.current) limites.extend(tecnico.current.getLatLng());
       if (cliente.current) limites.extend(cliente.current.getLatLng());
       if (ruta.current) limites.extend(ruta.current.getBounds());
+      if (grupoAreas.getLayers().length) limites.extend(grupoAreas.getBounds());
       instancia.fitBounds(limites, { padding: [40, 40], maxZoom: 16 });
       ultimoEncuadre.current = actual.encuadre ?? 0;
       rutaCentrada.current = !!ruta.current;

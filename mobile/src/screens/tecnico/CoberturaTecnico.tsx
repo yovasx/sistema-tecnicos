@@ -13,7 +13,7 @@ import { Texto } from '../../ui/Texto';
 import { Aviso } from '../../ui/Aviso';
 import { CampoTexto } from '../../ui/CampoTexto';
 import { BotonPrimario } from '../../ui/BotonPrimario';
-import { Mapa } from '../../ui/mapa/Mapa';
+import { SelectorZona } from '../../ui/mapa/SelectorZona';
 import { fechaHoraBolivia } from '../../ui/formato';
 import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
 import { areasCobertura, centroCobertura, MapaCobertura } from './MapaCobertura';
@@ -48,7 +48,7 @@ export function CoberturaTecnico() {
           <Texto>{c.datos.especialidades.join(' · ') || 'Sin especialidades registradas'}</Texto>
           <Texto variante="caption">La especialidad no se modifica con una propuesta geográfica.</Texto>
           {c.datos.zonas.map(z => <Texto key={z.id}>{z.nombre || 'Zona sin nombre'} · {z.radioMetros == null
-            ? 'Polígono conservado, sin radio declarado' : `Radio declarado: ${z.radioMetros} m`}</Texto>)}
+            ? 'Zona histórica. Puedes proponer su reemplazo en el mapa.' : `Radio: ${z.radioMetros} m`}</Texto>)}
           {!c.datos.zonas.length ? <Aviso>No tienes cobertura vigente.</Aviso> : null}
           <MapaCobertura datos={c.datos} comprobar />
         </Tarjeta>
@@ -65,7 +65,7 @@ export function CoberturaTecnico() {
           <Texto variante="cuerpoFuerte">Propuesta #{s.id} · {estadosPropuesta[s.estado]}</Texto>
           <Texto variante="caption">{fechaHoraBolivia(s.creadaEn)}</Texto>
           <Texto>{s.motivo}</Texto>
-          {s.zonas.map((z, i) => <Texto key={i}>{z.nombre}: {z.latitud}, {z.longitud} · {z.radioMetros} m</Texto>)}
+          {s.zonas.map((z, i) => <Texto key={i}>{z.nombre} · Radio: {z.radioMetros} m</Texto>)}
           {s.motivoRevision ? <Aviso>Decisión: {s.motivoRevision}</Aviso> : null}
           {s.estado === 'pendiente' ? <>
             <MapaCobertura datos={c.datos!} propuestas={s.zonas} />
@@ -94,9 +94,14 @@ function zonaValida(z: BorradorZona): ZonaPropuesta | null {
     ? { nombre: z.nombre.trim(), latitud: lat, longitud: lng, radioMetros: radio } : null;
 }
 function FormularioCobertura({ datos, onCerrar, onGuardada }: { datos: Cobertura; onCerrar: () => void; onGuardada: () => void }) {
-  const [zonas, setZonas] = useState<BorradorZona[]>([{ nombre: '', latitud: '', longitud: '', radio: '3000' }]);
+  const [zonas, setZonas] = useState<BorradorZona[]>(() => {
+    const circulares = datos.zonas.filter(z => z.latitud != null && z.longitud != null && z.radioMetros != null);
+    return circulares.length ? circulares.map(z => ({ nombre: z.nombre, latitud: String(z.latitud),
+      longitud: String(z.longitud), radio: String(z.radioMetros) }))
+      : [{ nombre: '', latitud: '', longitud: '', radio: '3000' }];
+  });
   const [motivo, setMotivo] = useState('');
-  const [mapa, setMapa] = useState<number | null>(null);
+  const [mapa, setMapa] = useState<number | null>(0);
   const [confirmar, setConfirmar] = useState(false);
   const [salir, setSalir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -107,6 +112,11 @@ function FormularioCobertura({ datos, onCerrar, onGuardada }: { datos: Cobertura
   const validas = zonas.map(zonaValida).filter((z): z is ZonaPropuesta => z !== null);
   const valido = validas.length === zonas.length && motivo.trim().length >= 5;
   const congelado = ocupado || intento !== null;
+  function elegirPunto(i: number, p: { latitud: number; longitud: number }) {
+    if (congelado) return;
+    setConfirmar(false);
+    setZonas(t => t.map((z, n) => n === i ? { ...z, latitud: String(p.latitud), longitud: String(p.longitud) } : z));
+  }
   function cambiar(i: number, k: keyof BorradorZona, v: string) {
     if (congelado) return;
     setConfirmar(false); setZonas(t => t.map((z, n) => n === i ? { ...z, [k]: v } : z));
@@ -129,21 +139,21 @@ function FormularioCobertura({ datos, onCerrar, onGuardada }: { datos: Cobertura
     {zonas.map((z, i) => <View key={i} style={{ gap: 12 }}>
       <Texto variante="cuerpoFuerte">Zona {i + 1}</Texto>
       <CampoTexto etiqueta={`Nombre de zona ${i + 1}`} value={z.nombre} maxLength={100} editable={!congelado} onChangeText={v => cambiar(i, 'nombre', v)} />
-      <CampoTexto etiqueta={`Latitud de zona ${i + 1}`} value={z.latitud} editable={!congelado} onChangeText={v => cambiar(i, 'latitud', v)} keyboardType="numbers-and-punctuation" />
-      <CampoTexto etiqueta={`Longitud de zona ${i + 1}`} value={z.longitud} editable={!congelado} onChangeText={v => cambiar(i, 'longitud', v)} keyboardType="numbers-and-punctuation" />
-      <CampoTexto etiqueta={`Radio en metros de zona ${i + 1}`} value={z.radio} editable={!congelado} onChangeText={v => cambiar(i, 'radio', v)} keyboardType="numeric" />
-      <Texto variante="caption">Radio entero: entre 100 y 50000 metros. Puedes escribir coordenadas o elegir un punto en el mapa.</Texto>
-      <BotonPrimario titulo={mapa === i ? 'Cerrar selector de punto' : `Elegir punto de zona ${i + 1}`} variante="secundario"
+      <Texto variante="caption">{z.latitud && z.longitud ? 'Centro marcado en el mapa' : 'Centro pendiente'} · Radio: {z.radio || 'pendiente'} m</Texto>
+      <BotonPrimario titulo={mapa === i ? 'Ocultar editor de zona' : `Editar zona ${i + 1} en el mapa`} variante="secundario"
         deshabilitado={congelado} onPress={() => setMapa(mapa === i ? null : i)} />
-      {mapa === i ? <Mapa destino={zonaValida(z) ?? centroCobertura(datos)} areas={areasCobertura(datos, validas)}
-        etiquetaPunto="Centro propuesto" onSeleccionar={congelado ? undefined : p => {
-          cambiar(i, 'latitud', p.latitud.toFixed(6)); cambiar(i, 'longitud', p.longitud.toFixed(6));
-        }} /> : null}
+      {mapa === i ? <SelectorZona nombre={z.nombre} radio={z.radio} bloqueado={congelado}
+        punto={z.latitud && z.longitud ? { latitud: Number(z.latitud), longitud: Number(z.longitud) } : null}
+        referencia={centroCobertura(datos)}
+        areas={areasCobertura(datos, zonas.flatMap((otra, n) => {
+          const valida = n === i ? null : zonaValida(otra); return valida ? [valida] : [];
+        }))}
+        onPunto={p => elegirPunto(i, p)} onRadio={v => cambiar(i, 'radio', v)} /> : null}
       {zonas.length > 1 ? <BotonPrimario titulo={`Quitar zona ${i + 1}`} variante="secundario" deshabilitado={congelado}
         onPress={() => { setZonas(t => t.filter((_, n) => n !== i)); setMapa(null); setConfirmar(false); }} /> : null}
     </View>)}
     <BotonPrimario titulo="Agregar otra zona" variante="secundario" deshabilitado={congelado || zonas.length >= 5}
-      onPress={() => { setZonas(t => [...t, { nombre: '', latitud: '', longitud: '', radio: '3000' }]); setConfirmar(false); }} />
+      onPress={() => { setZonas(t => [...t, { nombre: '', latitud: '', longitud: '', radio: '3000' }]); setMapa(zonas.length); setConfirmar(false); }} />
     <CampoTexto etiqueta="Motivo de la nueva cobertura" value={motivo} maxLength={500} multiline editable={!congelado}
       onChangeText={v => { setMotivo(v); setConfirmar(false); }} />
     <MapaCobertura datos={datos} propuestas={validas} />

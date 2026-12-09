@@ -10,6 +10,7 @@ export interface OfertaTecnico {
 export interface PanelTecnicoDatos {
   disponibilidad: 'disponible' | 'ocupado' | 'fuera_servicio';
   finalizados: number; activos: number; ofertas?: OfertaTecnico[]; solicitudes: ServicioTecnico[];
+  recepcion?: { habilitada: boolean; motivos: string[] }; enCurso?: ServicioTecnico[];
 }
 export interface DetalleTecnico {
   enTrayecto: boolean;
@@ -31,7 +32,11 @@ export interface Notificacion {
 }
 export interface Mensaje {
   id: number; propio: boolean; tipo: string; contenido: string; contieneContacto: boolean; enviadoEn: string;
+  leidoEn: string | null;
 }
-export interface Conversacion { abierta: boolean; mensajes: Mensaje[]; hayAnteriores: boolean }
+export interface Conversacion { abierta: boolean; participante: string; mensajes: Mensaje[]; hayAnteriores: boolean }
+export interface ResumenConversacion {
+  orden: number; categoria: string; participante: string; abierta: boolean; noLeidos: number; actualizadoEn: string;
+}
 export interface Preferencias { revision: number; permitirGps: boolean }
 export interface SesionGps { sesion: string; orden: number; segundoPlano: boolean; expiraEn: string }

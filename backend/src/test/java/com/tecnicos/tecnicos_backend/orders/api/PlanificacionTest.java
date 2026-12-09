@@ -95,6 +95,20 @@ class PlanificacionTest {
         assertThat(jdbc.queryForObject("SELECT tecnico_id FROM orders.ordenes_servicio WHERE id=?",Long.class,o)).isEqualTo(tecnico());
         rechaza(()->jdbc.queryForObject("SELECT orders.gestionar_incidencia(?,?,'reanudar','Continuación de la primera atención',NULL)",(r,n)->null,o,revision(o)));
     }
+    @Test void despacho_no_notifica_una_categoria_que_dejo_de_estar_activa() {
+        long o=orden();
+        jdbc.update("UPDATE orders.categorias_servicio SET activa=false WHERE id=(SELECT categoria_id FROM orders.ordenes_servicio WHERE id=?)",o);
+        assertThat(jdbc.queryForObject("SELECT orders.generar_ofertas(?,18,15)",Integer.class,o)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders.envios_asignacion WHERE orden_id=?",Integer.class,o)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification.notificaciones WHERE orden_id=? AND tipo='oferta_orden'",Integer.class,o)).isZero();
+    }
+    @Test void despacho_no_notifica_solicitudes_de_un_cliente_inactivo() {
+        long o=orden();
+        jdbc.update("UPDATE identity.usuarios SET activo=false WHERE id=?",cliente());
+        assertThat(jdbc.queryForObject("SELECT orders.generar_ofertas(?,18,15)",Integer.class,o)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders.envios_asignacion WHERE orden_id=?",Integer.class,o)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification.notificaciones WHERE orden_id=? AND tipo='oferta_orden'",Integer.class,o)).isZero();
+    }
     @Test void entrega_libera_y_cerrar_otra_orden_no_libera_visita_activa() {
         long o=asignar(); reparar(o); entregar(o);
         assertThat(jdbc.queryForObject("SELECT orders.tecnico_sin_ocupacion(?)",Boolean.class,tecnico())).isTrue();
