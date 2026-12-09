@@ -397,6 +397,9 @@ function DetalleServicioVista({
         subtitulo={`${detalle.categoria} · ${fechaHoraBolivia(detalle.creadoEn)}`}
         derecha={<Chip texto={estado.texto} tono={estado.tono} />}
       />
+      {detalle.asignadoEn || detalle.tecnico || ['en_camino', 'en_diagnostico', 'en_reparacion', 'finalizado'].includes(detalle.estado)
+        ? <OperacionDelServicio orden={detalle.id} tecnico={false} estado={detalle.estado} onCambio={onActualizar}
+          onEdicion={setEditandoOperacion} bloqueado={editandoCalificacion || editandoAtencion || editandoReclamo} /> : null}
       <SeguimientoServicio key={`seguimiento-${detalle.id}`} orden={detalle.id}
         latitud={detalle.latitud} longitud={detalle.longitud} estadoOrden={detalle.estado} enTrayecto={detalle.enTrayecto} />
       <AtencionLocal orden={detalle.id} modo="cliente" onCambio={onActualizar} onEdicion={setEditandoAtencion}
@@ -407,11 +410,8 @@ function DetalleServicioVista({
         orden={detalle.id} actual={detalle.miCalificacion} onGuardada={onActualizar}
         onEdicion={setEditandoCalificacion} bloqueado={editandoOperacion} /> : null}
       {detalle.estado === 'solicitado' && !detalle.tecnico ? <CancelarSolicitud orden={detalle.id} onCambio={onActualizar} onEdicion={setCancelando} /> : null}
-      {detalle.asignadoEn || detalle.tecnico || ['en_camino', 'en_diagnostico', 'en_reparacion', 'finalizado'].includes(detalle.estado)
-        ? <OperacionDelServicio orden={detalle.id} tecnico={false} estado={detalle.estado} onCambio={onActualizar}
-          onEdicion={setEditandoOperacion} bloqueado={editandoCalificacion || editandoAtencion || editandoReclamo} /> : null}
 
-      {detalle.estado === 'solicitado' ? (
+      {detalle.estado === 'solicitado' && !detalle.tecnico && !detalle.asignadoEn ? (
         <Aviso tono="info" titulo="Solicitud registrada">
           Todavía no hay un técnico asignado ni un precio final. Cuando existan, vas a ver
           la novedad en este detalle.

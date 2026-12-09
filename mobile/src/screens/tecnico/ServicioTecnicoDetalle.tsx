@@ -64,6 +64,9 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
         <Texto>{d.descripcion}</Texto><Texto>{d.referencia}</Texto>
         <Texto variante="caption">Información privada del servicio asignado.</Texto>
       </Tarjeta>
+      <OperacionDelServicio orden={id} tecnico estado={d.estado} onCambio={c.actualizar}
+        actualizacion={cotizaciones.map(q => `${q.id}:${q.estado}`).join('|')}
+        onEdicion={setEdicionOperacion} bloqueado={edicionCalificacion || edicionAtencion || edicionReclamo || !!accion || !!confirmarGps || ocupado || gps.ocupado} />
       {d.enTrayecto ? <Tarjeta style={{ gap: 12 }}>
         <Texto variante="subtitulo">Compartir mi ubicación con el cliente</Texto>
         <Texto>{gps.mensaje || 'El GPS está desactivado. Se requiere tu autorización para este trayecto.'}</Texto>
@@ -108,9 +111,6 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
           </View>
         </> : null}
       </Tarjeta> : null}
-      <OperacionDelServicio orden={id} tecnico estado={d.estado} onCambio={c.actualizar}
-        actualizacion={cotizaciones.map(q => `${q.id}:${q.estado}`).join('|')}
-        onEdicion={setEdicionOperacion} bloqueado={edicionCalificacion || edicionAtencion || edicionReclamo || !!accion || !!confirmarGps || ocupado || gps.ocupado} />
       {d.estado === 'finalizado' ? <CalificarServicio orden={id} actual={d.miCalificacion} tecnico
         onGuardada={c.actualizar} onEdicion={setEdicionCalificacion} bloqueado={edicionOperacion} /> : null}
     </> : null}

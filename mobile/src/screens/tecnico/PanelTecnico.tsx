@@ -17,16 +17,18 @@ import { colores } from '../../theme/tokens';
 import { useActualizacionVisible } from '../useActualizacionVisible';
 import { AgendaContenido } from '../servicios/AgendaScreen';
 import { DemostracionRecorrido } from '../servicios/DemostracionRecorrido';
+import { estadoServicio } from '../cliente/estadosServicio';
+import { EstadoServicio } from '../../domain/models/SolicitudServicio';
 
 export function distanciaLegible(metros: number | null) {
   if (metros === null || !Number.isFinite(metros)) return 'Distancia por confirmar';
-  return metros < 1000 ? `${Math.round(metros)} m de ti` : `${(metros / 1000).toFixed(1)} km de ti`;
+  return `Distancia al ofrecer: ${metros < 1000 ? `${Math.round(metros)} m` : `${(metros / 1000).toFixed(1)} km`}`;
 }
 
 export function PanelTecnico() {
   const c = useConsulta(() => operacionRepository.panel());
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
-  const [aceptar, setAceptar] = useState<number | null>(null);
+  const [aceptar, setAceptar] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [agenda, setAgenda] = useState(false);
@@ -93,14 +95,27 @@ export function PanelTecnico() {
           Las pausadas o entregadas no te ocupan; solo puedes ejecutar una visita a la vez y debes respetar la agenda.</Texto> : null}
         {datos.disponibilidad !== 'disponible' && datos.activos === 0 ?
           <Texto variante="caption">Mientras estés fuera de servicio no recibirás nuevas ofertas.</Texto> : null}
+        {datos.recepcion ? <Aviso tono={datos.recepcion.habilitada ? 'exito' : 'advertencia'}
+          titulo={datos.recepcion.habilitada ? 'Listo para recibir atenciones compatibles' : 'Recepción de solicitudes pendiente'}>
+          {datos.recepcion.habilitada
+            ? 'Tienes disponibilidad, especialidad activa, cobertura y espacio en la agenda. Solo verás solicitudes que cumplan los requisitos; no necesitas activar el GPS para recibirlas.'
+            : datos.recepcion.motivos.join(' ')}
+        </Aviso> : null}
       </Tarjeta>
+      {datos.enCurso?.length ? <Tarjeta style={{ gap: 12 }}>
+        <Texto variante="subtitulo">Continúa tus atenciones</Texto>
+        <Texto variante="caption">Accede al chat, la visita y el seguimiento de tus servicios asignados. Hasta cinco; consulta Servicios para ver todos.</Texto>
+        {datos.enCurso.map(s => <BotonPrimario key={s.id}
+          titulo={`Abrir servicio ${s.id} · ${s.categoria} · ${estadoServicio(s.estado as EstadoServicio).texto}`}
+          variante="secundario" deshabilitado={ocupado || aceptar !== null} onPress={() => setSeleccionada(s.id)} />)}
+      </Tarjeta> : null}
 
       {ofertas.length ? <>
         <Texto variante="subtitulo">Ofertas para ti</Texto>
         <Texto variante="caption">Tienes poco tiempo para responder. Si rechazas o expira, el pedido se ofrece a otro técnico.</Texto>
         {ofertas.map(o => <TarjetaOferta key={o.oferta} oferta={o} ocupado={ocupado || c.cargando}
-          confirmando={aceptar === o.oferta}
-          onPedirConfirmacion={() => setAceptar(o.oferta)}
+          confirmando={aceptar === `oferta:${o.oferta}`}
+          onPedirConfirmacion={() => setAceptar(`oferta:${o.oferta}`)}
           onCancelar={() => setAceptar(null)}
           onAceptar={() => void operar(() => operacionRepository.aceptarOferta(o.oferta), o.orden)}
           onRechazar={() => void operar(() => operacionRepository.rechazarOferta(o.oferta))}
@@ -122,8 +137,8 @@ export function PanelTecnico() {
           <Chip texto={fechaHoraBolivia(s.creadoEn)} />
         </View>
         <BotonPrimario titulo={`Aceptar solicitud ${s.id}`} deshabilitado={ocupado || c.cargando || aceptar !== null}
-          onPress={() => setAceptar(s.id)} />
-        {aceptar === s.id ? <>
+          onPress={() => setAceptar(`solicitud:${s.id}`)} />
+        {aceptar === `solicitud:${s.id}` ? <>
           <Aviso tono="advertencia">Confirma que puedes atenderla. Se asignará solo si sigue disponible y cumples los requisitos.
             Aceptar no activa el GPS ni confirma un precio final.</Aviso>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -162,13 +177,15 @@ function TarjetaOferta({ oferta, ocupado, confirmando, onPedirConfirmacion, onCa
       {restante > 0 ? `Responde en ${Math.floor(restante / 60)}:${String(restante % 60).padStart(2, '0')}` : 'Oferta expirada'}
     </Texto>
     <Texto variante="caption">Pedido #{oferta.orden}. El precio se cotiza después del diagnóstico; aceptar no confirma un importe.</Texto>
+    <Texto variante="caption">La distancia, si está disponible, corresponde al envío de la oferta; no es una posición en vivo ni un tiempo de llegada.</Texto>
     {!confirmando ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       <BotonPrimario titulo="Aceptar oferta" deshabilitado={ocupado || restante <= 0} onPress={onPedirConfirmacion} />
       <BotonPrimario titulo="No puedo atenderla" variante="secundario" deshabilitado={ocupado} onPress={onRechazar} />
     </View> : <>
-      <Aviso tono="advertencia">Si aceptas, el servicio queda asignado a tu cuenta y debes dirigirte al cliente.</Aviso>
+      <Aviso tono="advertencia">Aceptar esta atención inmediata asigna el servicio e inicia su visita en camino.
+        Después podrás abrir el chat y autorizar el GPS. No es una reserva futura ni confirma un precio.</Aviso>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        <BotonPrimario titulo="Confirmar y tomar el servicio" cargando={ocupado} onPress={onAceptar} />
+        <BotonPrimario titulo="Confirmar y tomar el servicio" cargando={ocupado} deshabilitado={restante <= 0} onPress={onAceptar} />
         <BotonPrimario titulo="Volver" variante="secundario" deshabilitado={ocupado} onPress={onCancelar} />
       </View>
     </>}
@@ -181,6 +198,7 @@ function useCuentaRegresiva(expiraEn: string, onExpirar: () => void) {
   const expirar = useRef(onExpirar);
   expirar.current = onExpirar;
   useEffect(() => {
+    avisado.current = false;
     const limite = new Date(expiraEn).getTime();
     const timer = setInterval(() => {
       const segundos = Math.max(0, Math.floor((limite - Date.now()) / 1000));

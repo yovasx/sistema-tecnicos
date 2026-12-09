@@ -92,6 +92,7 @@ window.actualizar=function(d){
     if(tecnico)encuadre.extend(tecnico.getLatLng());
     if(cliente)encuadre.extend(cliente.getLatLng());
     if(ruta)encuadre.extend(ruta.getBounds());
+    if(areas&&areas.getLayers().length)encuadre.extend(areas.getBounds());
     mapa.fitBounds(encuadre,{padding:[40,40],maxZoom:16});
     ultimoEncuadre=d.encuadre||0;rutaCentrada=!!ruta;
   }

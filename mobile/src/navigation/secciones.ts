@@ -64,6 +64,7 @@ export function seccionesEmpresa(): Seccion[] {
     { clave: 'equipos', titulo: 'Equipos y sucursales', icono: 'hardware-chip', pantalla: EquiposCliente },
     { clave: 'agenda', titulo: 'Agenda', icono: 'calendar', pantalla: AgendaScreen },
     { clave: 'facturacion', titulo: 'Costos autorizados', icono: 'receipt', pantalla: FacturacionEmpresa },
+    { clave: 'notificaciones', titulo: 'Notificaciones', icono: 'notifications', pantalla: NotificacionesCliente },
     { clave: 'perfil', titulo: 'Perfil', icono: 'person', pantalla: PerfilEmpresa },
   ];
 }

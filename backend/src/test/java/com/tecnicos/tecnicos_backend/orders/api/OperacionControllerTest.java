@@ -141,6 +141,96 @@ class OperacionControllerTest {
         mvc.perform(get("/api/servicios/"+o+"/mensajes").header("Authorization","Bearer "+token("jorge.mamani@ejemplo.bo")))
             .andExpect(status().isNotFound());
     }
+    @Test void bandeja_privada_cuenta_no_leidos_y_lectura_no_alcanza_mensajes_posteriores() throws Exception {
+        long o=solicitud(); String t=token("diego.vargas@ejemplo.bo"),c=token("maria.quispe@ejemplo.bo"); disponible(t);
+        enviar("/api/tecnicos/servicios/"+o+"/aceptar",t,"{}").andExpect(status().isNoContent());
+        long primero=((Number)leer(enviar("/api/servicios/"+o+"/mensajes",t,
+            "{\"clave\":\""+UUID.randomUUID()+"\",\"contenido\":\"Llegaré a la entrada principal.\"}")
+            .andExpect(status().isOk()).andReturn(),"$.id")).longValue();
+        long posterior=((Number)leer(enviar("/api/servicios/"+o+"/mensajes",t,
+            "{\"clave\":\""+UUID.randomUUID()+"\",\"contenido\":\"Tengo una consulta adicional.\"}")
+            .andExpect(status().isOk()).andReturn(),"$.id")).longValue();
+        mvc.perform(get("/api/conversaciones").header("Authorization","Bearer "+c)).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.elementos[?(@.orden == "+o+")].noLeidos").value(org.hamcrest.Matchers.contains(2)))
+            .andExpect(jsonPath("$.elementos[?(@.orden == "+o+")].participante").value(org.hamcrest.Matchers.contains("Diego Vargas")));
+        mvc.perform(patch("/api/servicios/"+o+"/mensajes/leer").header("Authorization","Bearer "+c)
+            .contentType("application/json").content("{\"hasta\":"+primero+"}")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT leido_en IS NOT NULL FROM chat.mensajes WHERE id=?",Boolean.class,primero)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT leido_en IS NULL FROM chat.mensajes WHERE id=?",Boolean.class,posterior)).isTrue();
+        mvc.perform(get("/api/servicios/"+o+"/mensajes").header("Authorization","Bearer "+t)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.mensajes[?(@.id == "+primero+")].leidoEn").isNotEmpty());
+        String ajeno=token("jorge.mamani@ejemplo.bo");
+        mvc.perform(patch("/api/servicios/"+o+"/mensajes/leer").header("Authorization","Bearer "+ajeno)
+            .contentType("application/json").content("{\"hasta\":"+posterior+"}")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/conversaciones").header("Authorization","Bearer "+ajeno)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.elementos[?(@.orden == "+o+")]").isEmpty());
+        // Leer como emisor nunca atribuye a la contraparte una lectura que no hizo.
+        mvc.perform(patch("/api/servicios/"+o+"/mensajes/leer").header("Authorization","Bearer "+t)
+            .contentType("application/json").content("{\"hasta\":"+posterior+"}")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT leido_en IS NULL FROM chat.mensajes WHERE id=?",Boolean.class,posterior)).isTrue();
+    }
+    @Test void chat_cerrado_conserva_historial_y_rechaza_nuevos_mensajes() throws Exception {
+        long o=solicitud(); String t=token("diego.vargas@ejemplo.bo"),c=token("maria.quispe@ejemplo.bo"); disponible(t);
+        enviar("/api/tecnicos/servicios/"+o+"/aceptar",t,"{}").andExpect(status().isNoContent());
+        String clave=UUID.randomUUID().toString();
+        String mensaje="{\"clave\":\""+clave+"\",\"contenido\":\"Confirmo que recibí tu mensaje.\"}";
+        enviar("/api/servicios/"+o+"/mensajes",c,mensaje).andExpect(status().isOk());
+        jdbc.update("UPDATE chat.conversaciones SET abierta=false WHERE orden_id=?",o);
+        enviar("/api/servicios/"+o+"/mensajes",c,mensaje).andExpect(status().isOk());
+        mvc.perform(get("/api/servicios/"+o+"/mensajes").header("Authorization","Bearer "+t)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.abierta").value(false)).andExpect(jsonPath("$.mensajes[-1].contenido").value("Confirmo que recibí tu mensaje."));
+        enviar("/api/servicios/"+o+"/mensajes",c,mensaje.replace(clave,UUID.randomUUID().toString())).andExpect(status().isConflict());
+    }
+    @Test void chat_no_reutiliza_clave_con_texto_distinto() throws Exception {
+        long o=solicitud(); String t=token("diego.vargas@ejemplo.bo"),c=token("maria.quispe@ejemplo.bo"); disponible(t);
+        enviar("/api/tecnicos/servicios/"+o+"/aceptar",t,"{}").andExpect(status().isNoContent());
+        String mensaje="{\"clave\":\""+UUID.randomUUID()+"\",\"contenido\":\"Confirmo el punto de encuentro.\"}";
+        enviar("/api/servicios/"+o+"/mensajes",c,mensaje).andExpect(status().isOk());
+        enviar("/api/servicios/"+o+"/mensajes",c,mensaje.replace("punto","lugar")).andExpect(status().isConflict());
+    }
+    @Test void conversaciones_valida_paginacion_lecturas_y_roles() throws Exception {
+        String c=token("maria.quispe@ejemplo.bo");
+        mvc.perform(get("/api/conversaciones?pagina=-1").header("Authorization","Bearer "+c)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/servicios/1/mensajes?antes=-1").header("Authorization","Bearer "+c)).andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/servicios/1/mensajes/leer").header("Authorization","Bearer "+c)
+            .contentType("application/json").content("{\"hasta\":0}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/conversaciones").header("Authorization","Bearer "+token("admin@fixly.bo"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/conversaciones")).andExpect(status().isUnauthorized());
+    }
+    @Test void chat_pagina_historial_sin_omitir_ni_repetir_mensajes() throws Exception {
+        long o=solicitud(); String t=token("diego.vargas@ejemplo.bo"),c=token("maria.quispe@ejemplo.bo"); disponible(t);
+        enviar("/api/tecnicos/servicios/"+o+"/aceptar",t,"{}").andExpect(status().isNoContent());
+        jdbc.update("""
+            INSERT INTO chat.mensajes(conversacion_id,emisor_id,tipo,contenido)
+            SELECT c.id,?,'texto','Mensaje de historial '||s.n FROM chat.conversaciones c
+            CROSS JOIN generate_series(1,55) s(n) WHERE c.orden_id=?
+            """,tecnico(),o);
+        var recientes=mvc.perform(get("/api/servicios/"+o+"/mensajes").header("Authorization","Bearer "+c))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.mensajes.length()").value(50))
+            .andExpect(jsonPath("$.hayAnteriores").value(true))
+            .andExpect(jsonPath("$.mensajes[-1].contenido").value("Mensaje de historial 55")).andReturn();
+        long primero=((Number)leer(recientes,"$.mensajes[0].id")).longValue();
+        mvc.perform(get("/api/servicios/"+o+"/mensajes?antes="+primero).header("Authorization","Bearer "+c))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.hayAnteriores").value(false))
+            .andExpect(jsonPath("$.mensajes[-1].contenido").value("Mensaje de historial 5"));
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM chat.mensajes m JOIN chat.conversaciones c ON c.id=m.conversacion_id
+            WHERE c.orden_id=? AND m.emisor_id IS NOT NULL AND m.leido_en IS NOT NULL
+            """,Long.class,o)).isZero();
+    }
+    @Test void panel_explica_recepcion_y_oculta_oferta_que_dejo_de_ser_compatible() throws Exception {
+        long o=solicitud(); String t=token("diego.vargas@ejemplo.bo"); disponible(t);
+        jdbc.queryForObject("SELECT orders.generar_ofertas(?,18,15)",Integer.class,o);
+        mvc.perform(get("/api/tecnicos/panel").header("Authorization","Bearer "+t)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.recepcion.habilitada").value(true))
+            .andExpect(jsonPath("$.ofertas[?(@.orden == "+o+")]").isNotEmpty());
+        jdbc.update("UPDATE geo.zonas_cobertura SET activo=false WHERE tecnico_id=?",tecnico());
+        mvc.perform(get("/api/tecnicos/panel").header("Authorization","Bearer "+t)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.recepcion.habilitada").value(false))
+            .andExpect(jsonPath("$.recepcion.motivos[0]").value("No tienes cobertura vigente. Revisa Mi cobertura y su aprobación."))
+            .andExpect(jsonPath("$.ofertas[?(@.orden == "+o+")]").isEmpty());
+    }
     @Test void preferencias_tienen_revision_y_no_se_guardan_push_ficticios() throws Exception {
         String c=token("maria.quispe@ejemplo.bo");
         long rev=((Number)leer(mvc.perform(get("/api/perfil/preferencias").header("Authorization","Bearer "+c))

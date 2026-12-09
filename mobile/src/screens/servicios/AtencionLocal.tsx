@@ -56,9 +56,12 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
   }, [accion, ocupado, gestionEditando, onEdicion]);
   useEffect(() => {
     if (!a) return;
-    if (previo.current !== null && previo.current !== a.estado) actualizacion.current?.();
-    previo.current = a.estado;
-  }, [a?.estado]);
+    const firma = `${a.orden}:${a.estado}:${a.enTrayecto}:${a.revision}`;
+    // Una continuación inicia viaje sin retroceder el estado de la orden.
+    // Refrescar también por visita/revisión para habilitar el mapa y el GPS.
+    if (previo.current !== null && previo.current !== firma) actualizacion.current?.();
+    previo.current = firma;
+  }, [a?.orden, a?.estado, a?.enTrayecto, a?.revision]);
   useEffect(() => {
     if (!emitido) return;
     const t = setTimeout(() => setEmitido(''), 10 * 60 * 1000);

@@ -14,7 +14,8 @@ public final class OperacionDtos {
     public record Oferta(long oferta,long orden,String categoria,boolean urgencia,
         BigDecimal distanciaMetros,OffsetDateTime enviadaEn,OffsetDateTime expiraEn) {}
     public record TecnicoPanel(String disponibilidad,long finalizados,long activos,
-        List<Oferta> ofertas,List<Servicio> solicitudes) {}
+        List<Oferta> ofertas,List<Servicio> solicitudes,Recepcion recepcion,List<Servicio> enCurso) {}
+    public record Recepcion(boolean habilitada,List<String> motivos) {}
     public record DetalleTecnico(long id,String categoria,String estado,String descripcion,String referencia,
         double latitud,double longitud,String cliente,OffsetDateTime creadoEn,Integer miCalificacion,boolean enTrayecto) {}
     public record Motivo(@NotBlank(message="Describe el motivo.")

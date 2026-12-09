@@ -16,7 +16,9 @@ async function entrar(page, rol) {
   await page.getByRole('textbox', { name: 'Correo electrónico', exact: true }).fill(correos[rol]);
   await page.getByLabel('Contraseña', { exact: true }).fill('Fixly2026!');
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-  await expect(page.getByText(correos[rol], { exact: true })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1360) >= 1024)
+    await expect(page.getByText(correos[rol], { exact: true })).toBeVisible();
+  else await expect(page.getByRole('tablist')).toBeVisible();
 }
 async function crearOrden(request, headers) {
   const cat = await (await request.get('/api/ordenes/categorias', { headers })).json();
@@ -32,7 +34,8 @@ async function cerrar(request, headers, orden) {
   const a = await (await request.get(`/api/servicios/${orden}/atencion`, { headers })).json();
   if (!['finalizado', 'cancelado'].includes(a.estado)) {
     const r = await request.post(`/api/admin/agenda/${orden}/cierre`, { headers, data: {
-      revision: a.revision, accion: 'cancelacion_previa', motivo: 'Fin de fixture E2E del proyecto aislado.',
+      revision: a.revision, accion: ['solicitado', 'en_camino'].includes(a.estado) ? 'cancelacion_previa' : 'otro_sin_reparacion',
+      motivo: 'Fin de fixture E2E del proyecto aislado.',
     } });
     expect(r.ok()).toBeTruthy();
   }
@@ -373,4 +376,185 @@ test('solicitud adaptable permite confirmar el centro con teclado sin GPS', asyn
   await expect(page.getByText('Punto confirmado en el mapa', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar la solicitud', exact: true }).click();
   await page.getByRole('button', { name: 'Descartar', exact: true }).click();
+});
+
+for (const rol of ['cliente', 'empresa']) {
+  test(`chat interno ${rol} y técnico intercambian mensajes sin GPS y reintentan sin duplicados`, async ({ page, request, browser }, info) => {
+    const cliente = await acceso(request, rol), tecnico = await acceso(request, 'tecnico'), admin = await acceso(request, 'admin');
+    const orden = await crearOrden(request, cliente);
+    const ct = await browser.newContext({ baseURL: process.env.FIXLY_E2E_URL || 'http://localhost:9081',
+      viewport: { width: 390, height: 844 } });
+    const pt = await ct.newPage();
+    const texto = `Consulta privada del servicio ${orden}: ¿puedes confirmar la entrada?`;
+    const respuesta = `Sí, usaré la entrada principal del servicio ${orden}.`;
+    const intentos = [];
+    try {
+      expect((await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: true } })).ok()).toBeTruthy();
+      expect((await request.post(`/api/tecnicos/servicios/${orden}/aceptar`, { headers: tecnico, data: {} })).ok()).toBeTruthy();
+      if (rol === 'empresa') await page.setViewportSize({ width: 390, height: 844 });
+      await entrar(page, rol);
+      await page.getByRole('button', { name: rol === 'empresa' ? 'Mensajes con mis técnicos' : 'Notificaciones', exact: true }).click();
+      await page.getByRole('button', { name: `Abrir chat del servicio ${orden}`, exact: true }).click();
+      await expect(page.getByText('Diego Vargas', { exact: true }).first()).toBeVisible();
+      // El servidor recibe el primer mensaje, pero se pierde su respuesta al navegador.
+      await page.route(`**/api/servicios/${orden}/mensajes`, async ruta => {
+        if (ruta.request().method() !== 'POST') return ruta.continue();
+        intentos.push(ruta.request().postDataJSON());
+        const r = await ruta.fetch();
+        if (intentos.length === 1) await ruta.abort('failed');
+        else await ruta.fulfill({ response: r });
+      });
+      await page.getByRole('textbox', { name: 'Mensaje', exact: true }).fill(texto);
+      await page.getByRole('button', { name: 'Enviar mensaje', exact: true }).click();
+      await expect(page.getByRole('textbox', { name: 'Mensaje', exact: true })).not.toBeEditable();
+      await page.getByRole('button', { name: 'Reintentar mensaje', exact: true }).click();
+      await expect(page.getByRole('textbox', { name: 'Mensaje', exact: true })).toHaveValue('');
+      expect(intentos).toHaveLength(2);
+      expect(intentos[0]).toEqual(intentos[1]);
+      const guardados = await (await request.get(`/api/servicios/${orden}/mensajes`, { headers: cliente })).json();
+      expect(guardados.mensajes.filter(m => m.contenido === texto)).toHaveLength(1);
+
+      await entrar(pt, 'tecnico');
+      await pt.getByRole('tab', { name: /Notif/ }).click();
+      await expect(pt.getByText('1 sin leer', { exact: true }).first()).toBeVisible();
+      await pt.getByRole('button', { name: `Abrir chat del servicio ${orden}`, exact: true }).click();
+      await expect(pt.getByText(texto, { exact: true })).toBeVisible();
+      await pt.getByRole('button', { name: 'Marcar conversación como leída hasta aquí', exact: true }).click();
+      await expect(page.getByText(/· Leído$/, { exact: false })).toBeVisible();
+      await pt.getByRole('textbox', { name: 'Mensaje', exact: true }).fill(respuesta);
+      await pt.getByRole('button', { name: 'Enviar mensaje', exact: true }).click();
+      // Sin pulsar Actualizar: el receptor conserva su borrador mientras llegan mensajes.
+      await page.getByRole('textbox', { name: 'Mensaje', exact: true }).fill('Gracias, estaré en la puerta.');
+      await expect(page.getByText(respuesta, { exact: true })).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Mensaje', exact: true })).toHaveValue('Gracias, estaré en la puerta.');
+      await page.getByRole('button', { name: 'Descartar borrador del mensaje', exact: true }).click();
+      await page.getByRole('button', { name: 'Confirmar descarte del mensaje', exact: true }).click();
+      await page.screenshot({ path: info.outputPath(`chat-${rol}.png`), fullPage: true });
+      await pt.screenshot({ path: info.outputPath('chat-tecnico-movil.png'), fullPage: true });
+      expect((await request.get(`/api/ordenes/${orden}/seguimiento`, { headers: cliente })).ok()).toBeTruthy();
+    } finally { await ct.close(); await cerrar(request, admin, orden); }
+  });
+}
+
+test('técnico edita cobertura con pin y radio sin coordenadas, y administración aprueba el reemplazo', async ({ page, context, request, browser }, info) => {
+  const tecnico = await acceso(request, 'tecnico'), admin = await acceso(request, 'admin');
+  expect((await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: false } })).ok()).toBeTruthy();
+  const previa = await (await request.get('/api/tecnicos/cobertura', { headers: tecnico })).json();
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -16.5, longitude: -68.135, accuracy: 10 });
+  let propuesta;
+  const ca = await browser.newContext({ baseURL: process.env.FIXLY_E2E_URL || 'http://localhost:9081' });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entrar(page, 'tecnico');
+    await page.getByRole('tab', { name: /Cobertura/ }).click();
+    await page.getByRole('button', { name: 'Preparar propuesta de cobertura', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: /Latitud|Longitud/ })).toHaveCount(0);
+    await page.getByRole('textbox', { name: 'Nombre de zona 1', exact: true }).fill('Cobertura visual E2E');
+    await page.getByRole('button', { name: 'Usar mi ubicación como centro', exact: true }).click();
+    const mapa = page.getByRole('application', { name: 'Mapa del servicio', exact: true });
+    await expect(page.getByText('Centro seleccionado.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: '1 km', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Radio de cobertura en metros (100–50000)', exact: true })).toHaveValue('1000');
+    const antes = await mapa.locator('path[stroke="#b36b00"]').last().getAttribute('d');
+    await page.getByRole('button', { name: '3 km', exact: true }).click();
+    await expect.poll(() => mapa.locator('path[stroke="#b36b00"]').last().getAttribute('d')).not.toBe(antes);
+    await mapa.focus();
+    await mapa.press('ArrowUp');
+    await page.getByRole('button', { name: 'Usar el centro del mapa', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Motivo de la nueva cobertura', exact: true }).fill('Defino una zona circular con el mapa para atender solicitudes.');
+    expect((await mapa.boundingBox()).width).toBeLessThanOrEqual(390);
+    await mapa.scrollIntoViewIfNeeded();
+    if (process.env.FIXLY_E2E_MAPA_REAL === '1')
+      await expect(mapa.locator('.leaflet-tile-loaded').first()).toBeVisible();
+    await page.screenshot({ path: info.outputPath('cobertura-editor-movil.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Revisar propuesta antes de enviar', exact: true }).click();
+    const enviada = page.waitForResponse(r => r.url().endsWith('/api/tecnicos/cobertura/propuestas') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Confirmar y enviar propuesta', exact: true }).click();
+    const r = await enviada; expect(r.ok()).toBeTruthy(); propuesta = (await r.json()).id;
+    const pendiente = await (await request.get('/api/tecnicos/cobertura', { headers: tecnico })).json();
+    expect(pendiente.zonas).toEqual(previa.zonas);
+    const pa = await ca.newPage();
+    await entrar(pa, 'admin');
+    await pa.getByRole('button', { name: 'Revisar coberturas', exact: true }).click();
+    await pa.getByRole('button', { name: `Revisar propuesta ${propuesta}`, exact: true }).click();
+    await pa.getByRole('textbox', { name: 'Motivo de la decisión de cobertura', exact: true }).fill('Centro y radio revisados en el entorno aislado.');
+    await pa.getByRole('button', { name: 'Aprobar cobertura propuesta', exact: true }).click();
+    await pa.getByRole('button', { name: 'Confirmar decisión de cobertura', exact: true }).click();
+    await expect(pa.getByText(`Propuesta #${propuesta} · Aprobada`, { exact: true })).toBeVisible();
+    const aprobada = await (await request.get('/api/tecnicos/cobertura', { headers: tecnico })).json();
+    expect(aprobada.zonas).toHaveLength(1);
+    expect(aprobada.zonas[0].radioMetros).toBe(3000);
+    expect(aprobada.revision).toBe(previa.revision + 1);
+    expect(aprobada.zonas[0].geometria.coordinates[0].length).toBeGreaterThan(5);
+  } finally {
+    await ca.close();
+    if (propuesta) {
+      const actual = await (await request.get('/api/tecnicos/cobertura', { headers: tecnico })).json();
+      if (actual.solicitudes.some(s => s.id === propuesta && s.estado === 'pendiente'))
+        await request.post(`/api/tecnicos/cobertura/propuestas/${propuesta}/retirar`, { headers: tecnico, data: {} });
+    }
+    await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: true } });
+  }
+});
+
+for (const tipo of ['inicial', 'continuacion']) test(`técnico inicia una reserva ${tipo} desde el detalle y habilita GPS sin activarlo automáticamente`, async ({ page, request }) => {
+  const tecnico = await acceso(request, 'tecnico'), cliente = await acceso(request, 'cliente'), admin = await acceso(request, 'admin');
+  const orden = await crearOrden(request, cliente);
+  try {
+    expect((await request.put('/api/tecnicos/disponibilidad', { headers: tecnico, data: { disponible: true } })).ok()).toBeTruthy();
+    if (tipo === 'continuacion') {
+      const post = async (ruta, headers, data) => {
+        const r = await request.post(ruta, { headers, data });
+        expect(r.ok(), `${ruta}: ${await r.text()}`).toBeTruthy(); return r;
+      };
+      await post(`/api/tecnicos/servicios/${orden}/aceptar`, tecnico, {});
+      const { codigo } = await (await post(`/api/servicios/${orden}/atencion/codigo`, cliente, {})).json();
+      await post(`/api/servicios/${orden}/atencion/llegada`, tecnico, { codigo });
+      const { id: cotizacion } = await (await post(`/api/tecnicos/servicios/${orden}/cotizaciones`, tecnico, {
+        clave: randomUUID(), motivo: 'Reparación autorizada que necesita una continuación.',
+        items: [{ tipo: 'mano_obra', descripcion: 'Reparación de la instalación', cantidad: 1, precioUnitario: 100 }],
+      })).json();
+      await post(`/api/ordenes/${orden}/cotizaciones/${cotizacion}/responder`, cliente, { acepta: true });
+      await post(`/api/tecnicos/servicios/${orden}/reparacion`, tecnico, {});
+      const a = await (await request.get(`/api/servicios/${orden}/atencion`, { headers: tecnico })).json();
+      await post(`/api/servicios/${orden}/atencion/incidencia`, tecnico, {
+        revision: a.revision, accion: 'pausar', motivo: 'Pausa de prueba antes de la visita de continuación.',
+        fecha: new Date(Date.now() + 3600000).toISOString(), causa: 'coordinacion',
+      });
+    }
+    const me = await (await request.get('/api/auth/me', { headers: tecnico })).json();
+    let inicio = new Date(Date.now() + 5 * 60000), fin = new Date(Date.now() + 25 * 60000);
+    const diaBolivia = d => new Date(d.getTime() - 4 * 3600000).toISOString().slice(0, 10);
+    if (diaBolivia(inicio) !== diaBolivia(fin)) {
+      inicio = new Date(`${diaBolivia(fin)}T00:00:00-04:00`); fin = new Date(inicio.getTime() + 20 * 60000);
+    }
+    const dia = new Date(`${diaBolivia(inicio)}T12:00:00-04:00`).getUTCDay() || 7;
+    expect((await request.put('/api/admin/agenda/horario', { headers: admin,
+      data: { tecnico: me.id, dia, desde: '00:00', hasta: '23:59' } })).ok()).toBeTruthy();
+    const atencion = await (await request.get(`/api/servicios/${orden}/atencion`, { headers: admin })).json();
+    const propuesta = await request.post(`/api/admin/agenda/${orden}/proponer`, { headers: admin, data: {
+      tecnico: me.id, revision: atencion.revision, inicio: inicio.toISOString(), fin: fin.toISOString(),
+      motivo: 'Visita de prueba próxima para iniciar desde el detalle.',
+    } });
+    expect(propuesta.ok(), await propuesta.text()).toBeTruthy();
+    const visita = (await propuesta.json()).id;
+    expect((await request.post(`/api/agenda/visitas/${visita}`, { headers: tecnico, data: {
+      revision: 0, accion: 'aceptar', motivo: 'Confirmo la reserva de prueba sin iniciar viaje.',
+    } })).ok()).toBeTruthy();
+    await entrar(page, 'tecnico');
+    await page.getByRole('button', { name: new RegExp(`^Abrir servicio ${orden} ·`) }).click();
+    await expect(page.getByRole('button', { name: 'Activar GPS mientras la app esté visible', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: `Iniciar trayecto de visita ${visita}`, exact: true }).click();
+    await page.getByRole('textbox', { name: 'Motivo de la acción de visita', exact: true }).fill('Inicio mi trayecto dentro del horario permitido.');
+    await page.getByRole('button', { name: 'Confirmar acción de visita', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Activar GPS mientras la app esté visible', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Detener GPS del servicio', exact: true })).toHaveCount(0);
+    const snapshot = await (await request.get(`/api/ordenes/${orden}/seguimiento`, { headers: cliente })).json();
+    expect(snapshot.vigente).toBe(false);
+    expect(snapshot.posicion).toBeNull();
+    const detalle = await (await request.get(`/api/tecnicos/servicios/${orden}`, { headers: tecnico })).json();
+    expect(detalle.enTrayecto).toBe(true);
+    expect(detalle.estado).toBe(tipo === 'continuacion' ? 'en_reparacion' : 'en_camino');
+  } finally { await cerrar(request, admin, orden); }
 });

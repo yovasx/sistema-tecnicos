@@ -67,7 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,"/api/servicios/*/informes").hasAnyRole("CLIENTE","TECNICO","ADMINISTRADOR")
                         .requestMatchers("/api/mantenimientos/**").hasRole("CLIENTE")
                         .requestMatchers("/api/agenda/**").hasAnyRole("CLIENTE","TECNICO","ADMINISTRADOR")
-                        .requestMatchers("/api/servicios/**").hasAnyRole("CLIENTE","TECNICO")
+                        .requestMatchers("/api/servicios/**", "/api/conversaciones").hasAnyRole("CLIENTE","TECNICO")
                         .requestMatchers("/api/equipos/**","/api/sucursales/**").hasRole("CLIENTE")
                         .requestMatchers("/api/ordenes/*/seguimiento", "/api/ordenes/*/seguimiento/**",
                                 "/api/ordenes/seguimiento/**").hasAnyRole("CLIENTE","TECNICO")

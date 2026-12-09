@@ -12,6 +12,7 @@ import { Aviso } from '../../ui/Aviso';
 import { Texto } from '../../ui/Texto';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fechaHoraBolivia } from '../../ui/formato';
+import { Visita } from '../../domain/models/Planificacion';
 
 export function GestionServicio({ atencion: a, modo, onCambio, onEdicion, bloqueado = false }: {
   atencion: Atencion; modo: 'cliente' | 'tecnico' | 'coordinacion'; onCambio: () => void;
@@ -29,18 +30,19 @@ export function GestionServicio({ atencion: a, modo, onCambio, onEdicion, bloque
   const [cierre, setCierre] = useState('otro_sin_reparacion');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
-  useCambiosSinGuardar(!!form, ocupado);
-  useEffect(() => { onEdicion(!!form || ocupado); return () => onEdicion(false); }, [form, ocupado, onEdicion]);
+  const [accionVisita, setAccionVisita] = useState<{ visita: Visita; accion: 'aceptar' | 'iniciar' } | null>(null);
+  useCambiosSinGuardar(!!form || !!accionVisita, ocupado);
+  useEffect(() => { onEdicion(!!form || !!accionVisita || ocupado); return () => onEdicion(false); }, [form, accionVisita, ocupado, onEdicion]);
   const cerrado = ['finalizado', 'cancelado'].includes(a.estado);
   const visitaActiva = c.datos?.visitas.some(v => v.estado === 'en_atencion');
   async function ejecutar(fn: () => Promise<void>) {
     if (ocupado || bloqueado) return;
     setOcupado(true); setError('');
-    try { await fn(); setForm(null); setMotivo(''); c.actualizar(); onCambio(); }
+    try { await fn(); setForm(null); setAccionVisita(null); setMotivo(''); c.actualizar(); onCambio(); }
     catch (e) { setError(e instanceof Error ? e.message : 'No pudimos completar la gestión.'); }
     finally { setOcupado(false); }
   }
-  const bloqueo = ocupado || bloqueado || !!form;
+  const bloqueo = ocupado || bloqueado || !!form || !!accionVisita;
   return <View style={{ gap: 14 }}>
     <Texto variante="subtitulo">Visitas, diagnóstico e informe</Texto>
     {error || c.error ? <Aviso tono="peligro">{error || c.error}</Aviso> : null}
@@ -86,8 +88,23 @@ export function GestionServicio({ atencion: a, modo, onCambio, onEdicion, bloque
         })} />
       <BotonPrimario titulo="Descartar registro" variante="secundario" deshabilitado={ocupado} onPress={() => setForm(null)} />
     </Tarjeta> : null}
-    {c.datos?.visitas.map(v => <View key={v.id} style={{ gap: 4 }}>
+    {accionVisita ? <Tarjeta style={{ gap: 12 }}>
+      <Texto variante="subtitulo">{accionVisita.accion === 'iniciar' ? 'Iniciar trayecto de la visita' : 'Confirmar reserva de visita'}</Texto>
+      <Aviso>{accionVisita.accion === 'iniciar'
+        ? 'Se iniciará el viaje si tu agenda lo permite. Después debes autorizar el GPS para compartir tu avance; no se activa automáticamente.'
+        : 'Aceptar reserva el horario y te asigna como responsable. No inicia un viaje ni comparte tu GPS.'}</Aviso>
+      <CampoTexto etiqueta="Motivo de la acción de visita" value={motivo} multiline maxLength={1000} editable={!ocupado} onChangeText={setMotivo} />
+      <BotonPrimario titulo="Confirmar acción de visita" cargando={ocupado} deshabilitado={motivo.trim().length < 10}
+        onPress={() => void ejecutar(() => repo.visita(accionVisita.visita.id, accionVisita.visita.revision, accionVisita.accion, motivo.trim()))} />
+      <BotonPrimario titulo="Cancelar acción de visita" variante="secundario" deshabilitado={ocupado} onPress={() => setAccionVisita(null)} />
+    </Tarjeta> : null}
+    {c.datos?.visitas.map(v => <View key={v.id} style={{ gap: 8 }}>
       <Texto variante="cuerpoFuerte">Visita #{v.id} · {v.tipo} · {v.estado.replaceAll('_', ' ')}</Texto>
+      {modo === 'tecnico' && !cerrado && ['propuesta', 'programada'].includes(v.estado) ? <BotonPrimario
+        titulo={v.estado === 'programada' ? `Iniciar trayecto de visita ${v.id}` : `Aceptar reserva de visita ${v.id}`}
+        variante="secundario" deshabilitado={bloqueo} onPress={() => {
+          setMotivo(''); setAccionVisita({ visita: v, accion: v.estado === 'programada' ? 'iniciar' : 'aceptar' });
+        }} /> : null}
       <Texto variante="caption">{v.inicio ? fechaHoraBolivia(v.inicio) : 'Sin horario reservado'} · {v.resultado ?? 'Sin resultado de visita todavía'}</Texto>
     </View>)}
     {c.datos?.diagnosticos.map(d => <Tarjeta key={d.id} style={{ gap: 6 }}>

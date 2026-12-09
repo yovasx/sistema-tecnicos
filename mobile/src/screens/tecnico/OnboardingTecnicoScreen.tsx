@@ -5,14 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { DocumentosExpediente, Especialidad, Expediente } from '../../domain/models/Expediente';
 import { tecnicoRepository as repo } from '../../infrastructure/di';
-import { ubicacionActual } from '../../infrastructure/ubicacion/ubicacionActual';
 import { useSesion } from '../../session/SesionProvider';
 import { MarcoPublico } from '../publico/MarcoPublico';
 import { Texto } from '../../ui/Texto';
 import { Aviso } from '../../ui/Aviso';
 import { BotonPrimario } from '../../ui/BotonPrimario';
 import { CampoTexto } from '../../ui/CampoTexto';
-import { Mapa } from '../../ui/mapa/Mapa';
+import { SelectorZona } from '../../ui/mapa/SelectorZona';
 import { PuntoMapa, puntoValido } from '../../ui/mapa/contrato';
 import { useResponsive } from '../../theme/responsive';
 import { colores, radio } from '../../theme/tokens';
@@ -51,18 +50,12 @@ export function OnboardingTecnicoScreen({ expediente: e, onCambiar, onActualizar
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [coordenadas, setCoordenadas] = useState(false);
   const [seguridad, setSeguridad] = useState(false);
   const bloqueo = useRef(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tamano = esDesktop ? 'escritorio' as const : 'movil' as const;
   const puntoIngresado = { latitud: Number(lat), longitud: Number(lng) };
   const ubicacionElegida = !!lat.trim() && !!lng.trim() && puntoValido(puntoIngresado);
-  const puntoMapa: PuntoMapa = ubicacionElegida
-    ? puntoIngresado
-    : { latitud: -16.5, longitud: -68.13 };
-  const radioMapa = Number(radioMetros.replace(',', '.'));
-  const radioMapaValido = Number.isFinite(radioMapa) && radioMapa >= 100 && radioMapa <= 20000;
 
   useEffect(() => {
     let vigente = true;
@@ -197,37 +190,14 @@ export function OnboardingTecnicoScreen({ expediente: e, onCambiar, onActualizar
                     onPress={() => void accion(() => repo.especialidades(seleccion), true)} />
                 </> : null}
                 {paso === 3 ? <>
-                  <Texto variante="caption">Define el centro y el radio de tu cobertura. Usa tu ubicación actual o ingresa las coordenadas de la zona donde quieres trabajar. No rastreamos tu ubicación.</Texto>
+                  <Texto variante="caption">Define en el mapa la zona donde puedes atender servicios. No necesitas escribir coordenadas.</Texto>
                   <CampoTexto etiqueta="Nombre de la zona" accessibilityLabel="Nombre de la zona" value={zona} onChangeText={setZona} placeholder="Sopocachi" />
-                  <BotonPrimario titulo="Usar mi ubicación como centro" variante="secundario" tamano={tamano}
-                    cargando={ocupado} onPress={() => {
-                      if (ocupado) return;
-                      setOcupado(true); setError('');
-                      void ubicacionActual().then((p) => { setLat(p.lat.toFixed(6)); setLng(p.lng.toFixed(6)); })
-                        .catch((ex) => setError(ex instanceof Error ? ex.message : 'Ubicación no disponible. Ingresa las coordenadas.'))
-                        .finally(() => setOcupado(false));
-                    }} />
-                  <Texto color={colores.marca} variante="etiqueta" accessibilityRole="button"
-                    onPress={() => setCoordenadas((v) => !v)}>{coordenadas ? 'Ocultar coordenadas' : 'Ingresar coordenadas manualmente'}</Texto>
-                  {coordenadas ? <>
-                    <CampoTexto etiqueta="Latitud" value={lat} onChangeText={setLat} placeholder="-16.51" keyboardType="numbers-and-punctuation" />
-                    <CampoTexto etiqueta="Longitud" value={lng} onChangeText={setLng} placeholder="-68.12" keyboardType="numbers-and-punctuation" />
-                  </> : null}
-                  <Texto variante="caption">Toca el mapa o mueve el pin para marcar el centro de tu cobertura.</Texto>
-                  <Mapa destino={puntoMapa} onSeleccionar={seleccionarCentro}
-                    etiquetaPunto={ubicacionElegida ? 'Centro de cobertura' : 'Selecciona el centro'}
-                    areas={ubicacionElegida && radioMapaValido ? [{
-                      nombre: zona.trim() || 'Cobertura propuesta', centro: puntoMapa,
-                      radioMetros: radioMapa, propuesta: true,
-                    }] : []} alto={320} />
-                  {ubicacionElegida ? <Texto variante="caption">
-                    Centro marcado: {puntoMapa.latitud.toFixed(6)}, {puntoMapa.longitud.toFixed(6)}.
-                  </Texto> : <Aviso tono="info">El marcador inicial solo centra el mapa; mueve el pin o toca tu zona para elegirla.</Aviso>}
-                  <CampoTexto etiqueta="Radio en metros (100–20000)" accessibilityLabel="Radio en metros" value={radioMetros} onChangeText={setRadio} keyboardType="number-pad" />
+                  <SelectorZona nombre={zona} radio={radioMetros} maximo={20000} bloqueado={ocupado}
+                    punto={ubicacionElegida ? puntoIngresado : null} onPunto={seleccionarCentro} onRadio={setRadio} />
                   <BotonPrimario titulo="Guardar cobertura" tamano={tamano} cargando={ocupado} onPress={() => {
                     const numeros = [lat, lng, radioMetros].map((n) => Number(n.replace(',', '.')));
                     if (!zona.trim() || [lat, lng, radioMetros].some((v) => !v.trim()) || numeros.some((v) => !Number.isFinite(v))) {
-                      setError('Completa la zona, las coordenadas y el radio.'); return;
+                      setError('Escribe el nombre de la zona, elige su centro en el mapa y ajusta el radio.'); return;
                     }
                     void accion(() => repo.zona(zona.trim(), numeros[0], numeros[1], numeros[2]), true);
                   }} />
