@@ -61,6 +61,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/ws/seguimiento").permitAll()
                         .requestMatchers("/api/perfil/direcciones/**", "/api/perfil/preferencias").hasRole("CLIENTE")
                         .requestMatchers("/api/perfil/foto").hasAnyRole("CLIENTE","TECNICO")
+                        .requestMatchers("/api/perfil/calificaciones", "/api/perfil/calificaciones/**").hasAnyRole("CLIENTE","TECNICO")
                         .requestMatchers(HttpMethod.GET,"/api/servicios/*/atencion","/api/servicios/*/atencion/evidencia",
                             "/api/servicios/*/gestion","/api/servicios/*/informes/*","/api/servicios/*/entregas/*/evidencia")
                              .hasAnyRole("CLIENTE","TECNICO","ADMINISTRADOR")

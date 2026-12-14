@@ -16,7 +16,10 @@ public final class ReputacionDtos {
                            String autor, OffsetDateTime registradoEn) {}
 
     public record Resumen(double promedio, long total, long ordenesFinalizadas,
-                          long ordenesCanceladas, List<Recibida> recibidas) {}
+                          long ordenesCanceladas, List<Recibida> recibidas, long pendientes, long emitidas) {}
+    public record Fila(long orden, String categoria, String contraparte, Short puntaje,
+                       String comentario, OffsetDateTime fecha) {}
+    public record Estado(long orden, boolean permitida, Short puntaje, String comentario) {}
 
     public record Calificar(
         @NotNull(message="Selecciona una puntuación.")

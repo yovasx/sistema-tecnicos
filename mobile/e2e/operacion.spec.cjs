@@ -205,6 +205,7 @@ test('cliente marca su dirección con GPS sin campos de coordenadas', async ({ p
     await page.getByRole('button', { name: 'Cerrar la solicitud', exact: true }).click();
     await page.getByRole('button', { name: 'Descartar', exact: true }).click();
     await page.getByRole('button', { name: 'Abrir Mi cuenta', exact: true }).click();
+    await page.getByRole('button', { name: 'Direcciones', exact: true }).click();
     await page.getByRole('button', { name: 'Agregar dirección', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Latitud', exact: true })).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Longitud', exact: true })).toHaveCount(0);

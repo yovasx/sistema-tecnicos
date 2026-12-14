@@ -1,4 +1,6 @@
-import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, RutaServicio, Seguimiento, SesionGpsCliente } from '../models/Hogar';
+import { Direccion, GuardarDireccion, MuestraGpsCliente, Reputacion, RutaServicio, Seguimiento, SesionGpsCliente,
+  TipoCalificaciones, FilaCalificacion, EstadoCalificacion } from '../models/Hogar';
+import { Pagina } from '../models/Operacion';
 import { EvidenciaServicio } from '../models/SolicitudServicio';
 import { PerfilPropio } from '../models/Perfil';
 
@@ -7,6 +9,8 @@ export interface HogarRepository {
   guardarDireccion(id: number | null, datos: GuardarDireccion): Promise<Direccion>;
   quitarDireccion(id: number): Promise<void>;
   reputacion(): Promise<Reputacion>;
+  calificaciones(tipo: TipoCalificaciones, pagina: number): Promise<Pagina<FilaCalificacion>>;
+  estadoCalificacion(orden: number): Promise<EstadoCalificacion>;
   calificar(orden: number, puntaje: number, comentario: string, tecnico?: boolean): Promise<void>;
   foto(archivo: EvidenciaServicio): Promise<PerfilPropio>;
   quitarFoto(): Promise<PerfilPropio>;

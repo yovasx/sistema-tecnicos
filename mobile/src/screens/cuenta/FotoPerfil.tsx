@@ -7,9 +7,10 @@ import { urlApi } from '../../infrastructure/http/HogarApiRepository';
 import { Texto } from '../../ui/Texto';
 import { Aviso } from '../../ui/Aviso';
 import { BotonPrimario } from '../../ui/BotonPrimario';
+import { colores } from '../../theme/tokens';
 
-export function FotoPerfil({ cuenta, onCambio, onInteraccion }: {
-  cuenta: PerfilPropio; onCambio: (p: PerfilPropio) => void; onInteraccion?: (ocupado: boolean) => void;
+export function FotoPerfil({ cuenta, onCambio, onInteraccion, soloLectura = false }: {
+  cuenta: PerfilPropio; onCambio: (p: PerfilPropio) => void; onInteraccion?: (ocupado: boolean) => void; soloLectura?: boolean;
 }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -41,11 +42,14 @@ export function FotoPerfil({ cuenta, onCambio, onInteraccion }: {
     } catch (e) { setError(e instanceof Error ? e.message : 'No pudimos cambiar la foto.'); }
     finally { bloqueo.current = false; setOcupado(false); }
   }
-  return <View style={{ gap: 12 }}>
-    {cuenta.fotoUrl && !falloImagen
+  const avatar = cuenta.fotoUrl && !falloImagen
       ? <Image source={{ uri: urlApi(cuenta.fotoUrl) }} accessibilityLabel="Tu foto de perfil"
-        style={{ width: 88, height: 88, borderRadius: 44 }} onError={() => setFalloImagen(true)} />
-      : <Texto variante="titulo">{cuenta.nombre.slice(0, 1)}{cuenta.apellido.slice(0, 1)}</Texto>}
+         style={{ width: 88, height: 88, borderRadius: 44 }} onError={() => setFalloImagen(true)} />
+      : <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.marcaSuave }}>
+        <Texto variante="titulo">{cuenta.nombre.slice(0, 1)}{cuenta.apellido.slice(0, 1)}</Texto></View>;
+  if (soloLectura) return avatar;
+  return <View style={{ gap: 12 }}>
+    {avatar}
     <Texto variante="caption">Foto opcional JPG o PNG, hasta 2 MB. Se recorta al centro.
       La foto de perfil puede ser vista por quien tenga su enlace; no subas documentos personales.</Texto>
     {error ? <Aviso tono="peligro">{error}</Aviso> : null}

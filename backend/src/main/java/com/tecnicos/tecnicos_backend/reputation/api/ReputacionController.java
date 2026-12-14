@@ -31,6 +31,15 @@ public class ReputacionController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(servicio.propio(usuario));
     }
+    @GetMapping("/api/perfil/calificaciones")
+    public ResponseEntity<?> calificaciones(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam(defaultValue="pendientes") String tipo,@RequestParam(defaultValue="0") int pagina) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.calificaciones(usuario,tipo,pagina));
+    }
+    @GetMapping("/api/perfil/calificaciones/orden/{id}")
+    public ResponseEntity<ReputacionDtos.Estado> estado(@AuthenticationPrincipal UsuarioAutenticado usuario,@PathVariable long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.estado(usuario,id));
+    }
 
     @PostMapping("/api/ordenes/{id}/calificacion")
     public ResponseEntity<ReputacionDtos.Creada> calificar(@PathVariable long id,
