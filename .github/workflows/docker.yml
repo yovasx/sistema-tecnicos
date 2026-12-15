@@ -23,14 +23,17 @@ jobs:
       - name: Verificar español neutral
         run: npm run verificar:lenguaje --prefix mobile
       - name: Validar Compose sin .env
-        run: docker compose config --quiet
+        run: |
+          test ! -f .env
+          test ! -f mobile/.env.local
+          docker compose config --quiet
       - name: Verificar ciclo de vida GPS sin hardware
         run: npm run verificar:gps --prefix mobile
       - name: Verificar mapas y lectura GPS en primer plano
         run: npm run verificar:mapa --prefix mobile
-      - name: Construir desde cero
-        run: docker compose build --no-cache backend web
-      - name: Arrancar todos los servicios y esperar salud
+      - name: Arrancar el clon con un solo comando (sin imágenes propias previas)
+        run: docker compose up -d
+      - name: Esperar salud de todos los servicios
         run: docker compose up -d --wait --wait-timeout 240
       - name: Comprobar web, proxy y documentos privados
         run: |
