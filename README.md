@@ -6,6 +6,21 @@ llegada, registre el trabajo con evidencia y cierre el servicio con la
 conformidad del cliente. No es un marketplace abierto ni una plataforma de
 pagos.
 
+## Clonar y levantar
+
+Con Docker Desktop iniciado, Git e Internet:
+
+```powershell
+git clone --branch main https://github.com/yovasx/sistema-tecnicos.git
+cd sistema-tecnicos
+docker compose up -d
+```
+
+Abre **http://localhost:9081** cuando termine el arranque. No necesitas crear
+`.env`, instalar dependencias ni ejecutar una compilación aparte. Los puertos
+9081, 9080, 8025 y 1025 deben estar libres. Los datos demo se crean automáticamente;
+esta configuración no es para producción pública.
+
 **Fuera de alcance por ahora:** pagos electrónicos, billetera, retiros,
 comisiones de intermediación, penalizaciones automáticas, reseñas públicas,
 chatbot o diagnóstico con IA, notificaciones push reales y facturación fiscal.
@@ -82,7 +97,7 @@ reset ni `down -v` para conseguir una actualización.
 La primera ejecución compila la API con el wrapper de Gradle dentro de Java 21
 y la web con `npm ci` dentro de Node 22; puede tardar varios minutos. Las
 siguientes ejecuciones reutilizan imágenes y volúmenes. Tras cambiar código,
-usá `docker compose up -d --build`.
+usa `docker compose up -d --build`.
 
 | Servicio | URL |
 |---|---|
@@ -97,7 +112,7 @@ docker compose up -d --wait --wait-timeout 300
 ```
 
 Todos los puertos se publican solo en `127.0.0.1`. Postgres no se publica por
-defecto; si necesitás `psql` o `bootRun` desde el host:
+defecto; si necesitas `psql` o `bootRun` desde el host:
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.desarrollo.yml up -d postgres
@@ -132,7 +147,7 @@ siguen su curso normal. Se puede desactivar ese cierre con
 
 ### Configuración opcional
 
-`.env` es opcional: Compose trae valores de desarrollo. Copiá `.env.example` a
+`.env` es opcional: Compose trae valores de desarrollo. Copia `.env.example` a
 `.env` para cambiar puertos, SMTP, Google o el secreto JWT. Ningún `.env` entra
 en las imágenes. El ID público de Google web se inyecta al compilar; los
 secretos quedan en el backend.

@@ -15,12 +15,22 @@ Las cuentas y secretos predeterminados son de demostración local, no de producc
 Desde PowerShell o terminal:
 
 ```powershell
-git clone https://github.com/yovasx/sistema-tecnicos.git
+git clone --branch main https://github.com/yovasx/sistema-tecnicos.git
 cd sistema-tecnicos
+docker compose up -d
+```
+
+Ese comando construye las imágenes y levanta la base, la API, la web y Mailpit.
+No requiere `.env`, instalación de dependencias ni compilación previa en el host.
+La construcción inicial puede tardar varios minutos. Para esperar además a que
+todos los servicios estén saludables:
+
+```powershell
 docker compose up -d --wait --wait-timeout 300
 ```
 
-La construcción inicial puede tardar varios minutos antes de comenzar la espera de salud.
+CI comprueba el arranque con `docker compose up -d` desde un checkout limpio,
+sin una construcción separada anterior.
 
 - Web: http://localhost:9081
 - API y base real: http://localhost:9080/api/ping
