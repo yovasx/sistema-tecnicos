@@ -11,6 +11,7 @@ import { BotonPrimario } from '../../ui/BotonPrimario';
 import { Estrellas } from '../../ui/Estrellas';
 import { fechaHoraBolivia } from '../../ui/formato';
 import { CalificarServicio } from '../cliente/CalificarServicio';
+import { GestionesPanel } from '../servicios/GestionesPanel';
 
 const nombres = { pendientes: 'Pendientes', recibidas: 'Recibidas', emitidas: 'Emitidas' };
 export function ReputacionPropia({ onEdicion }: { onEdicion?: (v: boolean) => void }) {
@@ -19,6 +20,7 @@ export function ReputacionPropia({ onEdicion }: { onEdicion?: (v: boolean) => vo
   const [pagina, setPagina] = useState(0);
   const [seleccionada, setSeleccionada] = useState<FilaCalificacion | null>(null);
   const [editando, setEditando] = useState(false);
+  const [gestion, setGestion] = useState<{ orden: number; tipo: 'comentario' | 'error_valoracion' } | null>(null);
   const [mensaje, setMensaje] = useState('');
   const c = useConsulta(async () => {
     const [resumen, lista] = await Promise.all([repo.reputacion(), repo.calificaciones(tipo, pagina)]);
@@ -36,12 +38,20 @@ export function ReputacionPropia({ onEdicion }: { onEdicion?: (v: boolean) => vo
         {resumen.total > 0 ? <Estrellas valor={resumen.promedio} /> : null}
         <Texto variante="caption">{resumen.total} recibidas · {resumen.emitidas} emitidas · {resumen.pendientes} pendientes de calificar</Texto>
         <Texto variante="caption">{resumen.ordenesFinalizadas} servicios finalizados · {resumen.ordenesCanceladas} cancelados</Texto>
+        {resumen.total > 0 && resumen.total < 5 ? <Aviso>Hay pocas valoraciones. Lee las experiencias y su contexto;
+          el promedio no es una certificación del servicio ni una medida concluyente del desempeño.</Aviso> : null}
+        {resumen.distribucion.map(d => <Texto key={d.estrellas} variante="caption">{d.estrellas} estrellas: {d.cantidad}</Texto>)}
       </> : null}
       <Aviso>Solo los participantes de una orden finalizada pueden calificar a su contraparte. Una vez guardada, la puntuación no se edita. Los comentarios de esta sección son privados.</Aviso>
       <Texto variante="caption">La entrega del técnico no basta: la orden debe finalizar tras la conformidad del cliente o el cierre justificado correspondiente. Las canceladas no admiten valoración.</Texto>
+      <Texto variante="caption">Las opiniones no producen sanciones automáticas. Si detectas un comentario inapropiado o un error,
+        solicita revisión; no se reescribirá silenciosamente la puntuación.</Texto>
     </Tarjeta>
     {mensaje ? <Aviso tono="exito">{mensaje}</Aviso> : null}
-    {seleccionada ? <>
+    {gestion ? <>
+      <BotonPrimario titulo="Volver a mis calificaciones" variante="secundario" deshabilitado={editando} onPress={() => setGestion(null)} />
+      <GestionesPanel key={`${gestion.orden}:${gestion.tipo}`} orden={gestion.orden} tipos={[gestion.tipo]} onEdicion={setEditando} />
+    </> : seleccionada ? <>
       <BotonPrimario titulo="Volver al historial de calificaciones" variante="secundario" deshabilitado={editando}
         onPress={() => setSeleccionada(null)} />
       <Texto variante="cuerpoFuerte">Servicio #{seleccionada.orden} · {seleccionada.categoria} · {seleccionada.contraparte}</Texto>
@@ -66,6 +76,10 @@ export function ReputacionPropia({ onEdicion }: { onEdicion?: (v: boolean) => vo
           <Texto variante="cuerpoFuerte">Servicio #{f.orden} · {f.categoria}</Texto>
           <Texto>{tipo === 'recibidas' ? 'De' : 'Para'}: {f.contraparte}</Texto>
           {f.puntaje != null ? <><Estrellas valor={f.puntaje} /><Texto>{f.puntaje} / 5 · {f.comentario || 'Sin comentario'}</Texto></> : null}
+          {tipo === 'recibidas' && f.comentario ? <BotonPrimario titulo={`Reportar comentario del servicio ${f.orden}`}
+            variante="secundario" onPress={() => setGestion({ orden: f.orden, tipo: 'comentario' })} /> : null}
+          {tipo === 'emitidas' ? <BotonPrimario titulo={`Solicitar revisión de valoración del servicio ${f.orden}`}
+            variante="secundario" onPress={() => setGestion({ orden: f.orden, tipo: 'error_valoracion' })} /> : null}
           <Texto variante="caption">{f.fecha ? fechaHoraBolivia(f.fecha) : 'Fecha de finalización no registrada'}</Texto>
           {tipo === 'pendientes' ? <BotonPrimario titulo={`Calificar servicio ${f.orden}`} onPress={() => {
             setMensaje(''); setSeleccionada(f);

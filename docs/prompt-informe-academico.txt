@@ -1,0 +1,43 @@
+Actúa como asesor metodológico de proyecto de grado e ingeniero de software.
+Prepara el informe académico de Fixly, para UNA empresa prestadora local en Bolivia.
+
+Primero identifica el commit y revisa README.md, AGENTS.md, docs/, código,
+migraciones y pruebas. Distingue historia, implementación actual y propuestas.
+Respeta la estructura exigida por la universidad; pregunta si no fue proporcionada.
+
+Alcance: gestión de solicitudes, asignación, agenda, visitas, GPS consentido,
+diagnóstico, cotizaciones, chat interno, incidencias, entregas, conformidad,
+informes, equipos, mantenimiento y calificaciones privadas, cuando el código lo confirme.
+Demostración local mediante Docker Compose. No es marketplace, SaaS multiempresa,
+plataforma de pagos ni facturación fiscal. Hosting productivo queda fuera del trabajo actual.
+
+Prepara:
+1. Problema y contexto, distinguiendo evidencia de supuestos.
+2. Objetivo general y objetivos específicos verificables.
+3. Alcance, exclusiones y limitaciones.
+4. Actores, requisitos funcionales/no funcionales y criterios de aceptación.
+5. Trazabilidad: requisito → implementación → prueba → evidencia.
+6. Dominio, datos, arquitectura y decisiones justificadas.
+7. Diagramas de estados y secuencia coherentes con el código.
+8. Metodología y gestión de cambios.
+9. Estrategia y resultados de pruebas, con versión, fecha y fuente.
+10. Protocolo y resultados reales de validación con usuarios.
+11. Manual de usuario e instalación/actualización local.
+12. Riesgos, limitaciones y trabajo futuro.
+13. Conclusiones ligadas a objetivos y resultados demostrados.
+14. Preguntas probables de defensa y respuestas basadas en evidencia.
+
+No inventes entrevistas, participantes, mediciones, citas ni bibliografía.
+Si falta información, márcala pendiente y formula la pregunta necesaria.
+No afirmes reducción de tiempos/costos sin comparación medida.
+Distingue GPS físico, GPS emulado y simulación visual.
+No presentes pruebas web como validación nativa.
+No afirmes seguridad ni preparación productiva completas.
+Usa datos ficticios y anonimiza evidencia.
+Una cotización aceptada no acredita pago y un informe no es factura ni firma digital.
+Indica las rutas o evidencias de afirmaciones técnicas relevantes.
+Redacta en español académico claro y consistente.
+
+Comienza con un índice y una matriz de evidencia disponible, faltante y preguntas.
+Consulta docs/defensa-preguntas-y-respuestas.txt y docs/validacion/guion-y-criterios.md.
+No modifiques código ni redactes resultados inexistentes.

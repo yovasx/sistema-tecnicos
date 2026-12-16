@@ -27,6 +27,7 @@ import { ReportesAdminScreen } from '../screens/admin/ReportesAdminScreen';
 import { CoordinacionScreen } from '../screens/admin/CoordinacionScreen';
 import { EquiposCliente } from '../screens/cliente/EquiposCliente';
 import { AgendaScreen } from '../screens/servicios/AgendaScreen';
+import { GestionesAdminScreen } from '../screens/admin/GestionesAdminScreen';
 
 export interface Seccion {
   clave: string;
@@ -35,6 +36,8 @@ export interface Seccion {
   pantalla: ComponentType;
   grupo?: string;
   pendiente?: boolean;
+  /** Colas accesibles desde Técnicos y dashboard, sin duplicar entradas del sidebar. */
+  oculta?: boolean;
 }
 
 /**
@@ -87,15 +90,17 @@ export function seccionesAdmin(): Seccion[] {
     { clave: 'operacion', titulo: 'Coordinación', icono: 'clipboard', pantalla: CoordinacionScreen },
     { clave: 'agenda', titulo: 'Agenda', icono: 'calendar', pantalla: AgendaScreen },
     { clave: 'perfil', titulo: 'Mi perfil', icono: 'person-circle', pantalla: MiPerfilAdminScreen },
+    { clave: 'gestiones', titulo: 'Gestiones', icono: 'help-buoy', pantalla: GestionesAdminScreen },
     { clave: 'ordenes', titulo: 'Órdenes', icono: 'receipt', pantalla: OrdenesAdminScreen },
     { clave: 'usuarios', titulo: 'Usuarios', icono: 'people', pantalla: UsuariosAdminScreen },
     { clave: 'tecnicos', titulo: 'Técnicos', icono: 'construct', pantalla: TecnicosAdminScreen },
-    { clave: 'coberturas', titulo: 'Revisar coberturas', icono: 'map', pantalla: CoberturasAdminScreen },
+    { clave: 'coberturas', titulo: 'Revisar coberturas', icono: 'map', pantalla: CoberturasAdminScreen, oculta: true },
     {
       clave: 'validacion',
       titulo: 'Validar técnicos',
       icono: 'checkmark-circle',
       pantalla: ValidacionAdminScreen,
+      oculta: true,
     },
     { clave: 'disputas', titulo: 'Disputas', icono: 'warning', pantalla: DisputasAdminScreen },
     { clave: 'auditoria', titulo: 'Auditoría', icono: 'document-text', pantalla: AuditoriaAdminScreen },
@@ -111,7 +116,7 @@ export function seccionesAdmin(): Seccion[] {
   const grupos: [string, string[]][] = [
     ['Inicio', ['dashboard', 'operacion']],
     ['Personas', ['usuarios', 'tecnicos', 'validacion', 'coberturas']],
-    ['Operación', ['agenda', 'ordenes', 'disputas']],
+    ['Operación', ['agenda', 'ordenes', 'gestiones', 'disputas']],
     ['Análisis', ['reportes']],
     ['Administración', ['catalogo', 'notificaciones', 'auditoria']],
     ['Mi cuenta', ['perfil']],

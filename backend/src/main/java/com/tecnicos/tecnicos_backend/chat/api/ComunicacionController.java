@@ -27,6 +27,15 @@ public class ComunicacionController {
     }
     @GetMapping("/api/notificaciones") public ResponseEntity<?> notificaciones(@AuthenticationPrincipal UsuarioAutenticado u,
         @RequestParam(defaultValue="0") int pagina) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.notificaciones(u.id(),pagina)); }
+    @GetMapping("/api/notificaciones/resumen")
+    public ResponseEntity<?> resumenNotificaciones(@AuthenticationPrincipal UsuarioAutenticado u) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.resumenNotificaciones(u.id()));
+    }
+    @PatchMapping("/api/notificaciones/leer-hasta")
+    public ResponseEntity<Void> leerHasta(@AuthenticationPrincipal UsuarioAutenticado u,@Valid @RequestBody Lectura r) {
+        servicio.leerHasta(u.id(),r.hasta());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
     @PatchMapping("/api/notificaciones/{id}/leer") public ResponseEntity<Void> leer(@AuthenticationPrincipal UsuarioAutenticado u,@PathVariable long id) {
         servicio.leer(u.id(),id); return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }

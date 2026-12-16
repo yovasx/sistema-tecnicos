@@ -9,4 +9,5 @@ public interface ServicioEmail {
     void enviarRecuperacion(String destinatario, String codigo);
     void enviarCodigo(String destinatario, String codigo);
     void enviarInvitacion(String destinatario, String permiso);
+    void enviarCambioCorreo(String destinatario, String codigo);
 }

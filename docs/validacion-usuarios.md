@@ -3,6 +3,8 @@
 **Estado: protocolo preparado; no se han realizado ni inventado entrevistas o
 resultados de usabilidad.** Completar esta evidencia antes de la defensa.
 
+Guion ampliado, criterios y plantilla: [validacion/guion-y-criterios.md](validacion/guion-y-criterios.md).
+
 ## Problema a contrastar
 
 Una empresa local necesita coordinar solicitudes, evitar dobles compromisos,

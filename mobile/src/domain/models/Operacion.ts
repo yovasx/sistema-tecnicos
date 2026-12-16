@@ -24,9 +24,6 @@ export interface Cotizacion {
   id: number; version: number; estado: string; motivo: string | null;
   total: number; moneda: string; expiraEn: string | null; items: ItemCotizacion[];
 }
-export interface Liquidacion {
-  id: number; orden: number; bruto: number; comision: number; neto: number; moneda: string; estado: string; creadaEn: string;
-}
 export interface Notificacion {
   id: number; orden: number | null; tipo: string; mensaje: string; leido: boolean; enviadoEn: string;
 }

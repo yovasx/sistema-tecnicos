@@ -1,6 +1,6 @@
 import { OperacionRepository } from '../../domain/repositories/OperacionRepository';
 import { PanelTecnicoDatos, Pagina, ServicioTecnico, DetalleTecnico, Cotizacion, ItemCotizacion,
-  Liquidacion, Notificacion, Conversacion, ResumenConversacion, Preferencias, SesionGps } from '../../domain/models/Operacion';
+  Notificacion, Conversacion, ResumenConversacion, Preferencias, SesionGps } from '../../domain/models/Operacion';
 import { apiClient } from './apiClient';
 import { traducirError } from './errores';
 
@@ -31,8 +31,11 @@ export class OperacionApiRepository implements OperacionRepository {
   responder(id: number, cotizacion: number, acepta: boolean, motivo: string) {
     return this.post(`/api/ordenes/${id}/cotizaciones/${cotizacion}/responder`, { acepta, motivo });
   }
-  liquidaciones(p: number) { return this.get<Pagina<Liquidacion>>(`/api/tecnicos/liquidaciones?pagina=${p}`); }
   notificaciones(p: number) { return this.get<Pagina<Notificacion>>(`/api/notificaciones?pagina=${p}`); }
+  resumenNotificaciones() { return this.get<{ pendientes: number; ultima: number }>('/api/notificaciones/resumen'); }
+  async leerNotificacionesHasta(hasta: number) {
+    try { await apiClient.patch('/api/notificaciones/leer-hasta', { hasta }); } catch (e) { throw traducirError(e); }
+  }
   async leer(id: number) {
     try { await apiClient.patch(`/api/notificaciones/${id}/leer`); } catch (e) { throw traducirError(e); }
   }

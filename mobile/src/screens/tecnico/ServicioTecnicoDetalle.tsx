@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { operacionRepository } from '../../infrastructure/di';
 import { useSeguimientoGps } from '../../session/SeguimientoGpsProvider';
@@ -20,7 +20,9 @@ import { AtencionLocal } from '../servicios/AtencionLocal';
 import { ReclamosServicio } from '../servicios/ReclamosServicio';
 import { useActualizacionVisible } from '../useActualizacionVisible';
 
-export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver: () => void }) {
+export function ServicioTecnicoDetalle({ id, onVolver, onInteraccion }: {
+  id: number; onVolver: () => void; onInteraccion?: (activa: boolean) => void;
+}) {
   const c = useConsulta(async () => {
     const [detalle, cotizaciones] = await Promise.all([operacionRepository.detalle(id), operacionRepository.cotizaciones(id, true)]);
     return { detalle, cotizaciones };
@@ -36,6 +38,7 @@ export function ServicioTecnicoDetalle({ id, onVolver }: { id: number; onVolver:
   const [error, setError] = useState('');
   const bloqueo = useRef(false);
   const bloqueado = ocupado || gps.ocupado || edicionOperacion || edicionCalificacion || edicionAtencion || edicionReclamo || !!accion || !!confirmarGps;
+  useEffect(() => { onInteraccion?.(bloqueado); return () => onInteraccion?.(false); }, [bloqueado, onInteraccion]);
   useActualizacionVisible(c.actualizar, bloqueado || c.cargando, 10000);
   useCambiosSinGuardar(edicionOperacion || edicionCalificacion || !!accion || !!confirmarGps, ocupado || gps.ocupado);
   async function avanzar() {

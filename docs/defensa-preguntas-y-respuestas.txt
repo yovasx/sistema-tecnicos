@@ -1,0 +1,76 @@
+FIXLY — PREGUNTAS Y RESPUESTAS PARA LA DEFENSA
+
+Estas respuestas distinguen evidencia disponible, trabajo pendiente y alcance
+local. Revisarlas contra la versión demostrada; no presentar planes como hechos.
+
+1. ¿Qué demuestra que mejora el procedimiento anterior?
+Demostramos trazabilidad, controles de agenda y conservación de evidencia
+mediante pruebas funcionales. La mejora del trabajo cotidiano debe contrastarse
+con usuarios y con el procedimiento anterior. No afirmamos una reducción medida
+de tiempos o costos sin esa evaluación.
+
+2. ¿Cómo evitas dos aceptaciones simultáneas?
+La aceptación se valida y serializa en PostgreSQL dentro de una transacción.
+No depende de deshabilitar un botón. La concurrencia se comprueba mediante
+pruebas con aceptaciones simultáneas.
+
+3. ¿Por qué una pausa libera ocupación sin quitar responsabilidad?
+La orden conserva al responsable y la visita representa la ocupación concreta.
+Al pausar termina la visita activa y se detiene el seguimiento correspondiente,
+pero el trabajo pendiente continúa asociado al técnico.
+
+4. ¿Qué ocurre si se guarda una operación y no llega la respuesta?
+En los flujos que lo requieren usamos claves idempotentes o consultas del
+resultado persistido. Conservamos el contexto del envío incierto y no creamos
+automáticamente otra operación.
+
+5. ¿Qué diferencia una corrección de una garantía?
+La corrección atiende una entrega observada antes del cierre conforme.
+La garantía es una condición comercial posterior que necesita reglas propias.
+Una reincidencia vinculada no concede automáticamente garantía, reparación
+gratuita ni cobro.
+
+6. ¿Cómo recuperas el sistema si pierdes el servidor?
+Los volúmenes conservan información entre reinicios, pero no protegen contra
+la pérdida del servidor. Existe un procedimiento de respaldo. No afirmamos
+recuperación garantizada hasta ensayar la restauración de base y documentos.
+El despliegue productivo queda fuera de esta demostración local.
+
+7. ¿Qué datos puede ver cada rol?
+El cliente accede a sus solicitudes y el técnico a los servicios en los que
+participa. Coordinación tiene funciones administrativas definidas. La evidencia
+es privada y el GPS se limita a participantes autorizados durante el trayecto.
+El mapa puntual del domicilio en una ficha administrativa no es seguimiento GPS.
+
+8. ¿Qué validaste en dispositivos reales?
+Las pruebas automatizadas acreditan recorridos web y escenarios de GPS emulado
+con comunicación real al backend. No equivalen a validar GPS físico, segundo
+plano o accesibilidad nativa. Los ensayos físicos se registrarán por separado:
+dispositivo, fecha, versión, permisos, resultado y evidencia.
+
+9. ¿Cómo actualizas sin perder datos?
+Flyway aplica migraciones nuevas y Docker conserva los volúmenes de base
+y documentos. No modificamos migraciones aplicadas ni eliminamos volúmenes
+para actualizar. Antes de trabajar con datos importantes se requiere respaldo.
+Después de descargar cambios se reconstruyen las imágenes con --build.
+
+10. ¿Qué falta para producción?
+La demostración local funciona, pero producción requiere configuración de
+secretos y privilegios, despliegue seguro, respaldos restaurados, observabilidad
+y validaciones adicionales. Estas actividades están separadas del objetivo
+actual y no se presentan como completadas.
+
+11. ¿Las cotizaciones son pagos o facturas?
+No. Una cotización aceptada autoriza el trabajo y su importe en BOB. El informe
+es un documento operativo; no acredita pago ni constituye factura fiscal.
+
+12. ¿Mailpit entrega las notificaciones del chat?
+No. Las conversaciones permanecen dentro de Fixly. Mailpit captura en la
+demostración local los correos de cuenta enviados por SMTP; no es push y no
+entrega correos a Gmail con la configuración predeterminada.
+
+13. ¿Cómo validarás que las personas entienden la aplicación?
+Con tareas por rol sin indicar dónde pulsar, registro de éxito sin ayuda,
+errores, tiempos y comentarios. Los participantes se anonimizarán. Se corregirán
+los problemas encontrados y se repetirán las tareas. No se inventarán entrevistas
+ni resultados.

@@ -16,26 +16,6 @@ services:
     networks:
       - tecnicos-net
 
-  rabbitmq:
-    profiles: ["mensajeria"]
-    image: rabbitmq:3.13-management
-    restart: unless-stopped
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-tecnicos}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-tecnicos}
-    ports:
-      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    networks:
-      - tecnicos-net
-
   mailpit:
     image: axllent/mailpit:v1.27
     restart: unless-stopped
@@ -58,12 +38,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tecnicos_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-tecnicos_user}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      # Mensajería: todavía no hay publishers ni consumers, pero la conexión
-      # queda configurada para el sprint de notificaciones.
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-tecnicos}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-tecnicos}
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_ISSUER: ${JWT_ISSUER:-https://api.fixly.bo}
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-30}
@@ -122,5 +96,4 @@ networks:
 
 volumes:
   postgres_data:
-  rabbitmq_data:
   documentos_data:

@@ -4,13 +4,21 @@ Dos proyectos independientes, sin workspace raíz. Los comandos Java/npm se ejec
 
 - `backend/` — Spring Boot 4.1.1, Java 21, Gradle wrapper 9.8.1, Flyway + PostgreSQL/PostGIS.
 - `mobile/` — Expo SDK 58, React Native 0.88, TypeScript estricto, npm.
-- `docker-compose.yml` — web compilada (Nginx), backend, Postgres/PostGIS y Mailpit. `docker compose up -d` levanta todo sin `.env` ni herramientas locales; defaults solo para desarrollo/demo, puertos ligados a loopback. Postgres no publica puerto por defecto (ver `docker-compose.desarrollo.yml`); RabbitMQ quedó opcional en el perfil `mensajeria`. No hay `pull_policy: build`: tras cambiar código usa `docker compose up -d --build`.
+- `docker-compose.yml` — web compilada (Nginx), backend, Postgres/PostGIS y Mailpit. `docker compose up -d` levanta todo sin `.env` ni herramientas locales; defaults solo para desarrollo/demo, puertos ligados a loopback. Postgres no publica puerto por defecto (ver `docker-compose.desarrollo.yml`); no se necesita RabbitMQ ni AMQP. No hay `pull_policy: build`: tras cambiar código usa `docker compose up -d --build`.
 - `APP_EMPRESA_LOCAL`/`EMPRESA_LOCAL` (default `true`) modela **una empresa prestadora**: cierra el alta técnica pública (también Google técnico) con `403 ALTA_POR_INVITACION`; el personal entra por invitación administrativa. Solo dos suites históricas usan `app.empresa-local=false`.
 - `mobile/Dockerfile` usa Node 22, `npm ci`, TypeScript y export web; excluye `.env*`. API web `/` por proxy `/api` de Nginx, sin URLs localhost incrustadas. Google web se configura por build arg público; ningún secreto en la imagen web.
 - `backend/Dockerfile` compila con el wrapper versionado dentro de Java 21; normaliza CRLF, verifica distribución Gradle por SHA-256, no oculta errores. Runtime no root y healthcheck `/api/ping` que consulta la BD. Perfil `pruebas` corre suite Java en Docker con Postgres real.
 - No fijar `container_name`: permitir proyectos aislados con `docker compose -p ...`. Nunca borrar volúmenes del usuario para verificar arranque desde cero.
 
 ## Backend
+
+### Demostración funcional V39–V41
+
+- `docs/demo-validacion-funcional.md` documenta alcance y pendientes reales. Gestiones privadas con UUID/huella, revisión y eventos; una respuesta no reasigna, cambia identidad, desactiva ni modifica estrellas automáticamente.
+- V39: `identity.cerrar_sesiones_propias` revoca sesiones y retira GPS; no borra órdenes. V40/V41: cambio de correo solo local sin Google, contraseña actual, código SMTP con hash y límite persistente, máximo 150 caracteres. Admin conserva su flujo; no fusionar identidades.
+- No reintroducir `/api/admin/{mapa,liquidaciones,moderacion}` ni liquidaciones técnicas. Las tablas históricas se conservan. El mapa puntual del domicilio de la ficha no es GPS en vivo.
+- `RenderizadorInformeServicio` solo presenta el snapshot; descargar una versión emitida no debe recomponerla. Fechas de Bolivia, BOB y etiquetas legibles, sin factura o firma ficticia.
+- `npm run verificar:demo` prueba fechas y orientación; `demo-validacion.spec.cjs` recorre gestiones y correo con Mailpit. GPS físico y validación con personas siguen pendientes.
 
 ### Evolución vigente V31–V37
 

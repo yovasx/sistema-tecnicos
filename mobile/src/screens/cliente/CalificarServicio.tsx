@@ -19,6 +19,7 @@ export function CalificarServicio({ orden, actual, onGuardada, tecnico = false, 
   const [guardada, setGuardada] = useState<number | null>(null);
   const [incierto, setIncierto] = useState(false);
   const [descartar, setDescartar] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState('');
   const bloqueo = useRef(false);
   useCambiosSinGuardar(guardada == null && actual == null && (!!puntaje || !!comentario || incierto), ocupado);
@@ -39,6 +40,7 @@ export function CalificarServicio({ orden, actual, onGuardada, tecnico = false, 
   }
   async function guardar() {
     if (bloqueo.current || !puntaje || incierto || bloqueado || actual != null || guardada != null) return;
+    if (!confirmando) { setConfirmando(true); return; }
     bloqueo.current = true; setOcupado(true); setError('');
     try { await hogarRepository.calificar(orden, puntaje, comentario.trim(), tecnico); setGuardada(puntaje); onGuardada(); }
     catch (e) {
@@ -57,9 +59,9 @@ export function CalificarServicio({ orden, actual, onGuardada, tecnico = false, 
     </> : <>
       <Texto>{tecnico ? '¿Cómo fue la coordinación con el cliente?' : '¿Cómo fue la atención del técnico?'}</Texto>
       <Texto variante="caption">Selecciona de 1 a 5 estrellas. Solo puedes calificar una vez por servicio finalizado; no se modifica después de confirmar.</Texto>
-      <Estrellas valor={puntaje} onChange={n => { setPuntaje(n); setDescartar(false); }} bloqueado={ocupado || bloqueado || incierto} />
+      <Estrellas valor={puntaje} onChange={n => { setPuntaje(n); setDescartar(false); setConfirmando(false); }} bloqueado={ocupado || bloqueado || incierto} />
       <Texto accessibilityLiveRegion="polite">{puntaje ? `${puntaje} / 5 · ${['', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'][puntaje]}` : 'Aún no elegiste una puntuación.'}</Texto>
-      <CampoTexto etiqueta="Comentario (opcional)" value={comentario} onChangeText={setComentario}
+      <CampoTexto etiqueta="Comentario (opcional)" value={comentario} onChangeText={v => { setComentario(v); setConfirmando(false); }}
         multiline maxLength={1000} editable={!ocupado && !bloqueado && !incierto} />
       <Texto variante="caption">{comentario.length}/1000 caracteres</Texto>
       <Texto variante="caption">Evita teléfonos, direcciones y datos personales. El comentario no se publica como reseña pública.</Texto>
@@ -68,11 +70,16 @@ export function CalificarServicio({ orden, actual, onGuardada, tecnico = false, 
         <Aviso tono="advertencia">Antes de volver a enviar, comprueba si Fixly ya guardó tu valoración. Conservamos el borrador sin permitir cambios.</Aviso>
         <BotonPrimario titulo="Comprobar si se guardó mi valoración" cargando={ocupado} onPress={() => void comprobar()} />
       </> : <>
-        <BotonPrimario titulo="Confirmar valoración" cargando={ocupado} deshabilitado={!puntaje || bloqueado} onPress={() => void guardar()} />
+        {confirmando ? <Aviso tono="advertencia" titulo="Revisa antes de enviar">
+          Guardarás {puntaje} de 5 estrellas para {tecnico ? 'el cliente de este servicio' : 'el técnico asignado a este servicio'}.
+          {comentario.trim() ? ` Comentario: ${comentario.trim()}.` : ' Sin comentario.'}
+          {' '}La valoración es privada y no se edita después.
+        </Aviso> : null}
+        <BotonPrimario titulo={confirmando ? 'Enviar valoración definitiva' : 'Confirmar valoración'} cargando={ocupado} deshabilitado={!puntaje || bloqueado} onPress={() => void guardar()} />
         {puntaje || comentario ? <BotonPrimario titulo={descartar ? 'Confirmar descarte de valoración' : 'Descartar valoración sin enviar'}
           variante="secundario" deshabilitado={ocupado || bloqueado} onPress={() => {
             if (!descartar) { setDescartar(true); return; }
-            setPuntaje(0); setComentario(''); setDescartar(false); setError('');
+            setPuntaje(0); setComentario(''); setDescartar(false); setConfirmando(false); setError('');
           }} /> : null}
       </>}
     </>}

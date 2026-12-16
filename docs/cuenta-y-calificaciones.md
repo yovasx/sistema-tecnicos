@@ -28,6 +28,15 @@ conserva su perfil administrativo con motivo y auditoría; no puede usar el
 perfil genérico para evitar ese flujo. No se agregó borrado físico de usuarios,
 pagos, facturas ni reseñas públicas.
 
+### Evolución de la demostración
+
+El correo sigue fuera del formulario genérico, pero una cuenta local sin Google
+puede cambiarlo desde Seguridad: contraseña actual, verificación SMTP del nuevo
+correo y cierre global al confirmar. Las cuentas vinculadas a Google no usan
+este cambio. Se añaden Ayuda y gestiones y cierre global de sesiones.
+Las calificaciones incorporan distribución, confirmación previa y solicitud
+de revisión sin reescribir estrellas. Ver [detalle vigente](demo-validacion-funcional.md).
+
 ## Edición y errores
 
 La edición reutiliza `PUT /api/perfil` y la revisión compartida con administración.

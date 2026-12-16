@@ -87,8 +87,14 @@ public class ReputacionService {
               AND NOT EXISTS(SELECT 1 FROM reputation.calificaciones c WHERE c.orden_id=o.id AND c.calificador_id=?)
             """,Long.class,id,id);
         long emitidas=jdbc.queryForObject("SELECT count(*) FROM reputation.calificaciones WHERE calificador_id=?",Long.class,id);
+        var distribucion=jdbc.query("""
+            SELECT s.puntaje,count(c.id) cantidad FROM generate_series(1,5) s(puntaje)
+            LEFT JOIN reputation.calificaciones c ON c.puntaje=s.puntaje AND c.calificado_id=?
+            GROUP BY s.puntaje ORDER BY s.puntaje DESC
+            """,(r,n)->new com.tecnicos.tecnicos_backend.reputation.api.ReputacionDtos.Distribucion(
+                r.getInt("puntaje"),r.getLong("cantidad")),id);
         return new Resumen(((Number)fila.get("promedio")).doubleValue(),
-            ((Number)fila.get("total")).longValue(),finalizadas,canceladas,recibidas,pendientes,emitidas);
+            ((Number)fila.get("total")).longValue(),finalizadas,canceladas,recibidas,pendientes,emitidas,distribucion);
     }
 
     /** Bandeja privada; el usuario siempre proviene del JWT, nunca de un filtro externo. */

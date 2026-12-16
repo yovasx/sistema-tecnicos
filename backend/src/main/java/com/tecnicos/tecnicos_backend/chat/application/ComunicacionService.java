@@ -20,6 +20,22 @@ public class ComunicacionService {
     public record Mensaje(long id,boolean propio,String tipo,String contenido,boolean contieneContacto,OffsetDateTime enviadoEn,OffsetDateTime leidoEn) {}
     public record Conversacion(boolean abierta,String participante,List<Mensaje> mensajes,boolean hayAnteriores) {}
     public record Resumen(long orden,String categoria,String participante,boolean abierta,long noLeidos,OffsetDateTime actualizadoEn) {}
+    public record ResumenNotificaciones(long pendientes, long ultima) {}
+    @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
+    public ResumenNotificaciones resumenNotificaciones(long usuario) {
+        return jdbc.queryForObject("""
+            SELECT count(*) FILTER (WHERE NOT leido), coalesce(max(id),0)
+            FROM notification.notificaciones WHERE usuario_id=?
+            """,(r,n)->new ResumenNotificaciones(r.getLong(1),r.getLong(2)),usuario);
+    }
+    @Transactional
+    public void leerHasta(long usuario,long hasta) {
+        // Marca solo lo que la cuenta ya había recibido; no alcanza avisos futuros.
+        if(hasta<=0 || !Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM notification.notificaciones WHERE usuario_id=? AND id=?)",
+            Boolean.class,usuario,hasta))) throw ausente();
+        jdbc.update("UPDATE notification.notificaciones SET leido=true WHERE usuario_id=? AND id<=? AND NOT leido",usuario,hasta);
+    }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Pagina<Resumen> conversaciones(long usuario,int pagina) {
         if(pagina<0 || pagina>100000) throw new ApiException(HttpStatus.BAD_REQUEST,"PAGINA_INVALIDA","La página no es válida.");

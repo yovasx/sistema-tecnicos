@@ -62,6 +62,8 @@ const listaInicial: Lista = {
 export interface MisServiciosProps {
   /** En empresa la sección se llama Órdenes; el contenido es el mismo. */
   titulo?: string;
+  ordenInicial?: number;
+  onInteraccion?: (activa: boolean) => void;
 }
 
 /**
@@ -70,13 +72,13 @@ export interface MisServiciosProps {
  * <p>El backend filtra siempre por el cliente del JWT: esta pantalla no manda
  * un id de cliente ni puede ver órdenes de otra cuenta.</p>
  */
-export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
+export function MisServicios({ titulo = 'Mis servicios', ordenInicial, onInteraccion }: MisServiciosProps) {
   const { esDesktop } = useResponsive();
   const { abrir, recarga } = useSolicitudServicio();
   const [lista, setLista] = useState<Lista>(listaInicial);
   const peticion = useRef(0);
 
-  const [detalleId, setDetalleId] = useState<number | null>(null);
+  const [detalleId, setDetalleId] = useState<number | null>(ordenInicial ?? null);
   const [detalle, setDetalle] = useState<DetalleServicio | null>(null);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [errorDetalle, setErrorDetalle] = useState('');
@@ -84,6 +86,7 @@ export function MisServicios({ titulo = 'Mis servicios' }: MisServiciosProps) {
   const [descargando, setDescargando] = useState(false);
   const [errorEvidencia, setErrorEvidencia] = useState('');
   const [interaccionDetalle, setInteraccionDetalle] = useState(false);
+  useEffect(() => { onInteraccion?.(interaccionDetalle); return () => onInteraccion?.(false); }, [interaccionDetalle, onInteraccion]);
   const [agenda, setAgenda] = useState(false);
   const detalleActual = useRef(detalleId); detalleActual.current = detalleId;
   const editandoActual = useRef(interaccionDetalle); editandoActual.current = interaccionDetalle;

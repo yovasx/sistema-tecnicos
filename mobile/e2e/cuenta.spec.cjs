@@ -159,6 +159,7 @@ for (const rol of ['cliente', 'empresa']) {
         await ruta.abort('failed');
       });
       await page.getByRole('button', { name: 'Confirmar valoración', exact: true }).click();
+      await page.getByRole('button', { name: 'Enviar valoración definitiva', exact: true }).click();
       await expect(page.getByRole('textbox', { name: 'Comentario (opcional)', exact: true })).not.toBeEditable();
       await page.getByRole('button', { name: 'Comprobar si se guardó mi valoración', exact: true }).click();
       await expect(page.getByText('Tu valoración quedó registrada.', { exact: false })).toBeVisible();
@@ -178,6 +179,7 @@ for (const rol of ['cliente', 'empresa']) {
       await pt.getByRole('button', { name: 'Calificar con 4 estrellas', exact: true }).click();
       await pt.getByRole('textbox', { name: 'Comentario (opcional)', exact: true }).fill(`Buena coordinación del servicio ${orden}.`);
       await pt.getByRole('button', { name: 'Confirmar valoración', exact: true }).click();
+      await pt.getByRole('button', { name: 'Enviar valoración definitiva', exact: true }).click();
       await expect(pt.getByText('Tu valoración quedó registrada.', { exact: false })).toBeVisible();
       await page.getByRole('button', { name: /^Recibidas \(/ }).click();
       await expect(page.getByText(`4 / 5 · Buena coordinación del servicio ${orden}.`, { exact: true })).toBeVisible();

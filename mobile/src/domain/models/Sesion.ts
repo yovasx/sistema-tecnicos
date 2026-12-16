@@ -25,7 +25,7 @@ export interface SesionIniciada {
   usuario: UsuarioSesion;
 }
 
-export type EstadoSesion = 'cargando' | 'anonimo' | 'autenticado';
+export type EstadoSesion = 'cargando' | 'anonimo' | 'autenticado' | 'error';
 
 export function esClienteEmpresa(usuario: UsuarioSesion | null): boolean {
   return usuario?.rol === 'cliente' && usuario.tipoCliente === 'empresa';

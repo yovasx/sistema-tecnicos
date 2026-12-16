@@ -14,6 +14,7 @@ export interface Reputacion {
   ordenesCanceladas: number;
   pendientes: number;
   emitidas: number;
+  distribucion: { estrellas: number; cantidad: number }[];
   recibidas: { id: number; puntaje: number; comentario: string | null;
     categoria: string; autor: string | null; registradoEn: string }[];
 }
