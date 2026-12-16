@@ -59,6 +59,11 @@ public class PerfilService {
         return propio(id);
     }
     @Transactional
+    public void cerrarSesiones() {
+        auditoria.aplicarEnTransaccion();
+        jdbc.queryForObject("SELECT identity.cerrar_sesiones_propias()",(r,n)->null);
+    }
+    @Transactional
     public void password(long id, Password r) {
         auditoria.aplicarEnTransaccion();
         // Mismo lock que recuperación/login: no emitir sesiones con una clave obsoleta.

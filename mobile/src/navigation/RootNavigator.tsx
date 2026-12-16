@@ -33,6 +33,9 @@ import { colores } from '../theme/tokens';
 import { AccesoTecnico } from '../screens/tecnico/AccesoTecnico';
 import { SeguimientoGpsProvider } from '../session/SeguimientoGpsProvider';
 import { EquiposCliente } from '../screens/cliente/EquiposCliente';
+import { Aviso } from '../ui/Aviso';
+import { BotonPrimario } from '../ui/BotonPrimario';
+import { NotificacionesProvider, useNotificaciones } from '../session/NotificacionesProvider';
 
 const Tab = createBottomTabNavigator();
 
@@ -61,9 +64,17 @@ const ICONOS: Record<string, keyof typeof Ionicons.glyphMap> = {
  * cuenta → registro o login); `autenticado` → shell por rol y perfil de cliente.
  */
 export function RootNavigator() {
-  const { estado, usuario } = useSesion();
+  const { estado, usuario, errorRestauracion, reintentarRestauracion, cerrarSesion } = useSesion();
   const { esDesktop } = useResponsive();
 
+  if (estado === 'error') {
+    return <View style={[estilos.splash, { padding: 24, gap: 16 }]}>
+      <Texto variante="titulo">Comprobar sesión</Texto>
+      <Aviso tono="advertencia">{errorRestauracion}</Aviso>
+      <BotonPrimario titulo="Reintentar conexión de sesión" onPress={reintentarRestauracion} />
+      <BotonPrimario titulo="Olvidar sesión y volver al inicio" variante="secundario" onPress={() => void cerrarSesion()} />
+    </View>;
+  }
   if (estado === 'cargando') {
     return (
       <View style={estilos.splash}>
@@ -86,13 +97,13 @@ export function RootNavigator() {
     );
     if (usuario?.rol === 'cliente') {
       return (
-        <SolicitudServicioProvider key={usuario.id}>
+        <NotificacionesProvider key={usuario.id}><SolicitudServicioProvider key={usuario.id}>
           {contenido}
           <SolicitudServicioWizard />
-        </SolicitudServicioProvider>
+        </SolicitudServicioProvider></NotificacionesProvider>
       );
     }
-    return usuario?.rol === 'tecnico' ? <AccesoTecnico><SeguimientoGpsProvider key={usuario.id}>{contenido}</SeguimientoGpsProvider></AccesoTecnico> : contenido;
+    return usuario?.rol === 'tecnico' ? <AccesoTecnico><SeguimientoGpsProvider key={usuario.id}><NotificacionesProvider key={usuario.id}>{contenido}</NotificacionesProvider></SeguimientoGpsProvider></AccesoTecnico> : contenido;
   }
 
   return (
@@ -135,6 +146,7 @@ function RootTabs() {
 }
 
 function TabsClientePersona() {
+  const { pendientes } = useNotificaciones();
   return (
     <Tab.Navigator screenOptions={opcionesTabs}>
       <Tab.Screen name="Inicio" component={InicioCliente} options={{ title: 'Inicio' }} />
@@ -143,7 +155,7 @@ function TabsClientePersona() {
       <Tab.Screen
         name="Notificaciones"
         component={NotificacionesCliente}
-        options={{ title: 'Notif.' }}
+        options={{ title: 'Notif.', tabBarBadge: pendientes || undefined }}
       />
       <Tab.Screen name="Perfil" component={PerfilCliente} options={{ title: 'Cuenta' }} />
     </Tab.Navigator>
@@ -167,12 +179,13 @@ function TabsEmpresa() {
 }
 
 function TabsTecnico() {
+  const { pendientes } = useNotificaciones();
   return (
     <Tab.Navigator screenOptions={opcionesTabs}>
       <Tab.Screen name="Panel" component={PanelTecnico} options={{ title: 'Panel' }} />
       <Tab.Screen name="Servicios" component={ServiciosTecnico} options={{ title: 'Servicios' }} />
       <Tab.Screen name="Cobertura" component={CoberturaTecnico} options={{ title: 'Cobertura' }} />
-      <Tab.Screen name="Notificaciones" component={NotificacionesCliente} options={{ title: 'Notif.' }} />
+      <Tab.Screen name="Notificaciones" component={NotificacionesCliente} options={{ title: 'Notif.', tabBarBadge: pendientes || undefined }} />
       <Tab.Screen name="Perfil" component={PerfilTecnico} options={{ title: 'Cuenta' }} />
     </Tab.Navigator>
   );

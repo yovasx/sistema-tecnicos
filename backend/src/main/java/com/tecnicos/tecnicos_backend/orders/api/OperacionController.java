@@ -31,5 +31,4 @@ public class OperacionController {
     @PostMapping("/api/tecnicos/servicios/{id}/cotizaciones") public ResponseEntity<?> cotizar(@PathVariable long id,@Valid @RequestBody OperacionDtos.NuevaCotizacion r) { return ok(java.util.Map.of("id",servicio.cotizar(id,r))); }
     @PostMapping("/api/ordenes/{id}/cotizaciones/{cotizacion}/responder")
     public ResponseEntity<?> responder(@AuthenticationPrincipal UsuarioAutenticado u,@PathVariable long id,@PathVariable long cotizacion,@Valid @RequestBody OperacionDtos.Respuesta r) { return ok(java.util.Map.of("estado",servicio.responder(u,id,cotizacion,r))); }
-    @GetMapping("/api/tecnicos/liquidaciones") public ResponseEntity<?> liquidaciones(@AuthenticationPrincipal UsuarioAutenticado u,@RequestParam(defaultValue="0") int pagina) { return ok(servicio.liquidaciones(u.id(),pagina)); }
 }

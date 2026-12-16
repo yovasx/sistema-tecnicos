@@ -21,6 +21,7 @@ import { ExpedienteTecnicoAdmin, estadosDisponibilidad, estadosExpediente, campo
 import { InvitarUsuarioAdmin } from './InvitarUsuarioAdmin';
 import { FormularioCuentaAdmin } from './FormularioCuentaAdmin';
 import { FichaCoberturaAdmin } from './CoberturasAdminScreen';
+import { useNavegacionAdmin } from '../../navigation/NavegacionAdmin';
 
 const inicial: FiltrosTecnicos = { busqueda: '', cuenta: 'todos', expediente: 'todos', disponibilidad: 'todos', pagina: 0, tamano: 20 };
 const errorTexto = (e: unknown) => e instanceof Error ? e.message : 'No pudimos completar la consulta.';
@@ -28,6 +29,7 @@ const fecha = (v: string) => new Date(v).toLocaleString('es-BO', { dateStyle: 'm
 const etiquetasObservacion = Object.fromEntries(camposExpediente);
 
 export function TecnicosAdminScreen() {
+  const navegar = useNavegacionAdmin();
   const { ancho } = useResponsive();
   const [filtros, setFiltros] = useState(inicial);
   const [busqueda, setBusqueda] = useState('');
@@ -71,6 +73,10 @@ export function TecnicosAdminScreen() {
     <Encabezado titulo="Técnicos" subtitulo="Perfil profesional, expediente y acceso. Sin confundir aprobación, cuenta activa y disponibilidad."
       derecha={<View style={s.fila}><BotonPrimario titulo="Actualizar técnicos" variante="secundario" tamano="escritorio" deshabilitado={cargando}
         onPress={() => setRecarga(n => n + 1)} /><BotonPrimario titulo="Invitar técnico" tamano="escritorio" onPress={() => setInvitando(true)} /></View>} />
+    <View style={s.fila}>
+      <BotonPrimario titulo="Revisar expedientes pendientes" variante="secundario" onPress={() => navegar({ seccion: 'validacion' })} />
+      <BotonPrimario titulo="Revisar propuestas de cobertura" variante="secundario" onPress={() => navegar({ seccion: 'coberturas' })} />
+    </View>
     <View style={s.entre}><Texto variante="subtitulo">{datos?.total ?? '—'} {datos?.total === 1 ? 'técnico encontrado' : 'técnicos encontrados'}</Texto>
       <Chip texto="Datos reales · acceso administrativo" tono="marca" /></View>
     <Tarjeta style={{ gap: 20 }} relleno={20}>

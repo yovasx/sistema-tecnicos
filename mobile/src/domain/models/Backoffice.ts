@@ -33,20 +33,6 @@ export interface Auditoria {
   creadoEn: string;
 }
 
-export interface MensajeModerado {
-  id: number;
-  orden: number;
-  categoria: string;
-  emisor: string | null;
-  receptor: string | null;
-  contenido: string;
-  revisado: boolean;
-  decision: 'sin_accion' | 'advertencia' | null;
-  nota: string | null;
-  enviadoEn: string;
-  revisadoEn: string | null;
-}
-
 export interface NotificacionSistema {
   id: number;
   usuarioId: number;
@@ -56,39 +42,4 @@ export interface NotificacionSistema {
   mensaje: string;
   leido: boolean;
   enviadoEn: string;
-}
-
-export interface LiquidacionAdmin {
-  id: number;
-  orden: number;
-  tecnico: string | null;
-  bruto: number;
-  comisionPct: number;
-  comision: number;
-  neto: number;
-  estado: string;
-  creadaEn: string;
-  liquidadaEn: string | null;
-}
-
-export interface PuntoActivo {
-  orden: number;
-  categoria: string;
-  estado: string;
-  urgencia: boolean;
-  tecnico: string | null;
-  latitudCliente: number;
-  longitudCliente: number;
-  latitudTecnico: number | null;
-  longitudTecnico: number | null;
-  posicionEn: string | null;
-  creadoEn: string;
-}
-
-export interface ResumenOperativo {
-  ofertasPendientes: number;
-  solicitudesSinTecnico: number;
-  tecnicosDisponibles: number;
-  disputasAbiertas: number;
-  mensajesPorRevisar: number;
 }

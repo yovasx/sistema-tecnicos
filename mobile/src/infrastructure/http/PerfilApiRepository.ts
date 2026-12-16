@@ -16,4 +16,16 @@ export class PerfilApiRepository implements PerfilRepository {
     try { await apiClient.post('/api/perfil/password', { actual, nueva }); }
     catch (e) { throw traducirError(e); }
   }
+  async cerrarSesiones(): Promise<void> {
+    try { await apiClient.post('/api/perfil/sesiones/cerrar'); }
+    catch (e) { throw traducirError(e); }
+  }
+  async solicitarCambioCorreo(nuevo: string, password: string): Promise<string> {
+    try { return (await apiClient.post<{ solicitud: string }>('/api/perfil/correo/solicitar', { nuevo, password })).data.solicitud; }
+    catch (e) { throw traducirError(e); }
+  }
+  async confirmarCambioCorreo(solicitud: string, codigo: string): Promise<void> {
+    try { await apiClient.post('/api/perfil/correo/confirmar', { solicitud, codigo }); }
+    catch (e) { throw traducirError(e); }
+  }
 }

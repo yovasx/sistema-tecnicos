@@ -1,5 +1,5 @@
 import { PanelTecnicoDatos, Pagina, ServicioTecnico, DetalleTecnico, Cotizacion, ItemCotizacion,
-  Liquidacion, Notificacion, Conversacion, ResumenConversacion, Preferencias, SesionGps } from '../models/Operacion';
+  Notificacion, Conversacion, ResumenConversacion, Preferencias, SesionGps } from '../models/Operacion';
 
 export interface OperacionRepository {
   panel(): Promise<PanelTecnicoDatos>;
@@ -14,8 +14,9 @@ export interface OperacionRepository {
   cotizaciones(id: number, tecnico: boolean): Promise<Cotizacion[]>;
   cotizar(id: number, clave: string, motivo: string, items: ItemCotizacion[]): Promise<void>;
   responder(id: number, cotizacion: number, acepta: boolean, motivo: string): Promise<void>;
-  liquidaciones(pagina: number): Promise<Pagina<Liquidacion>>;
   notificaciones(pagina: number): Promise<Pagina<Notificacion>>;
+  resumenNotificaciones(): Promise<{ pendientes: number; ultima: number }>;
+  leerNotificacionesHasta(hasta: number): Promise<void>;
   leer(id: number): Promise<void>;
   mensajes(id: number, antes?: number): Promise<Conversacion>;
   conversaciones(pagina: number): Promise<Pagina<ResumenConversacion>>;

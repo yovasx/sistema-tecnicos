@@ -15,6 +15,7 @@ import { AuthRepository } from '../domain/repositories/AuthRepository';
 import { TokenStorage } from '../domain/repositories/TokenStorage';
 import { cerrarRecursosSesion } from './cierreRecursos';
 import { observarRegresoASesion } from '../infrastructure/navigation/actualizacionSesion';
+import { ErrorApi } from '../infrastructure/http/errores';
 import {
   definirToken,
   registrarSesionVencida,
@@ -23,6 +24,8 @@ import {
 interface ContextoSesion {
   estado: EstadoSesion;
   usuario: UsuarioSesion | null;
+  errorRestauracion: string;
+  reintentarRestauracion: () => void;
   iniciarSesion: (email: string, password: string) => Promise<void>;
   /** Alta pública de cliente; deja la sesión iniciada, igual que el login. */
   registrar: (datos: DatosRegistroCliente) => Promise<void>;
@@ -55,6 +58,9 @@ export function SesionProvider({
 }: SesionProviderProps) {
   const [estado, setEstado] = useState<EstadoSesion>('cargando');
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
+  const [errorRestauracion, setErrorRestauracion] = useState('');
+  const [intentoRestauracion, setIntentoRestauracion] = useState(0);
+  const reintentarRestauracion = useCallback(() => setIntentoRestauracion(n => n + 1), []);
   const generacion = useRef(0);
   const identidad = useRef<number | null>(null);
 
@@ -80,34 +86,40 @@ export function SesionProvider({
     const turno = generacion.current;
 
     (async () => {
-      const token = await tokenStorage.get();
-      if (!vigente || turno !== generacion.current) return;
-
-      if (!token) {
-        setEstado('anonimo');
-        return;
-      }
-
-      definirToken(token);
+      setEstado('cargando');
+      setErrorRestauracion('');
       try {
+        const token = await tokenStorage.get();
+        if (!vigente || turno !== generacion.current) return;
+        if (!token) {
+          setEstado('anonimo');
+          return;
+        }
+        definirToken(token);
         const usuarioActual = await authRepository.me();
         if (!vigente || turno !== generacion.current) return;
         setUsuario(usuarioActual);
         identidad.current = usuarioActual.id;
         setEstado('autenticado');
-      } catch {
-        await tokenStorage.clear();
-        definirToken(null);
+      } catch (error) {
         if (!vigente || turno !== generacion.current) return;
+        definirToken(null);
         setUsuario(null);
-        setEstado('anonimo');
+        identidad.current = null;
+        if (error instanceof ErrorApi && error.estado === 401) {
+          await cerrarSesion();
+        } else {
+          // No autorizar pantallas ni borrar una credencial por una caída temporal.
+          setErrorRestauracion('No pudimos comprobar tu sesión. Revisa la conexión y vuelve a intentar.');
+          setEstado('error');
+        }
       }
     })();
 
     return () => {
       vigente = false;
     };
-  }, [authRepository, tokenStorage]);
+  }, [authRepository, tokenStorage, intentoRestauracion, cerrarSesion]);
 
   const iniciarSesion = useCallback(
     async (email: string, password: string) => {
@@ -173,8 +185,8 @@ export function SesionProvider({
     return observarRegresoASesion(() => { void refrescarUsuario(); });
   }, [estado, refrescarUsuario]);
   const valor = useMemo(
-    () => ({ estado, usuario, iniciarSesion, registrar, registrarTecnico, iniciarGoogle, cerrarSesion, refrescarUsuario }),
-    [estado, usuario, iniciarSesion, registrar, registrarTecnico, iniciarGoogle, cerrarSesion, refrescarUsuario],
+    () => ({ estado, usuario, errorRestauracion, reintentarRestauracion, iniciarSesion, registrar, registrarTecnico, iniciarGoogle, cerrarSesion, refrescarUsuario }),
+    [estado, usuario, errorRestauracion, reintentarRestauracion, iniciarSesion, registrar, registrarTecnico, iniciarGoogle, cerrarSesion, refrescarUsuario],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

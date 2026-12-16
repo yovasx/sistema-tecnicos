@@ -212,18 +212,6 @@ public class OperacionService {
         if(!estados.getFirst().equals("enviada")) throw new ApiException(HttpStatus.CONFLICT,"COTIZACION_CAMBIO","La cotización ya no está pendiente.");
         return jdbc.queryForObject("SELECT billing.responder_cotizacion(?,?,?,?)::text",String.class,cotizacion,u.id(),r.acepta(),r.motivo());
     }
-    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public Pagina<Liquidacion> liquidaciones(long tecnico,int pagina) {
-        habilitado(tecnico); pagina(pagina);
-        long total=jdbc.queryForObject("SELECT count(*) FROM billing.liquidaciones WHERE tecnico_id=?",Long.class,tecnico);
-        var filas=jdbc.query("""
-            SELECT l.*,c.moneda FROM billing.liquidaciones l JOIN billing.pagos p ON p.id=l.pago_id
-            JOIN billing.cotizaciones c ON c.id=p.cotizacion_id WHERE l.tecnico_id=? ORDER BY l.id DESC LIMIT 20 OFFSET ?
-            """,(r,n)->new Liquidacion(r.getLong("id"),r.getLong("orden_id"),r.getBigDecimal("monto_bruto"),
-                r.getBigDecimal("comision_monto"),r.getBigDecimal("neto_tecnico"),r.getString("moneda"),
-                r.getString("estado"),r.getObject("creada_en",OffsetDateTime.class)),tecnico,pagina*20);
-        return new Pagina<>(filas,total,pagina,20);
-    }
     private void pagina(int p) {
         if(p<0 || p>100000) throw new ApiException(HttpStatus.BAD_REQUEST,"PAGINA_INVALIDA","La página no es válida.");
     }

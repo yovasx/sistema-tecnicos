@@ -477,7 +477,8 @@ test('técnico edita cobertura con pin y radio sin coordenadas, y administració
     expect(pendiente.zonas).toEqual(previa.zonas);
     const pa = await ca.newPage();
     await entrar(pa, 'admin');
-    await pa.getByRole('button', { name: 'Revisar coberturas', exact: true }).click();
+    await pa.getByRole('button', { name: 'Técnicos', exact: true }).click();
+    await pa.getByRole('button', { name: 'Revisar propuestas de cobertura', exact: true }).click();
     await pa.getByRole('button', { name: `Revisar propuesta ${propuesta}`, exact: true }).click();
     await pa.getByRole('textbox', { name: 'Motivo de la decisión de cobertura', exact: true }).fill('Centro y radio revisados en el entorno aislado.');
     await pa.getByRole('button', { name: 'Aprobar cobertura propuesta', exact: true }).click();

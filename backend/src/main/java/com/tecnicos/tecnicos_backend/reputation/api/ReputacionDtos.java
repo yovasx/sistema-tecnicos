@@ -15,8 +15,10 @@ public final class ReputacionDtos {
     public record Recibida(long id, short puntaje, String comentario, String categoria,
                            String autor, OffsetDateTime registradoEn) {}
 
+    public record Distribucion(int estrellas,long cantidad) {}
     public record Resumen(double promedio, long total, long ordenesFinalizadas,
-                          long ordenesCanceladas, List<Recibida> recibidas, long pendientes, long emitidas) {}
+                          long ordenesCanceladas, List<Recibida> recibidas, long pendientes, long emitidas,
+                          List<Distribucion> distribucion) {}
     public record Fila(long orden, String categoria, String contraparte, Short puntaje,
                        String comentario, OffsetDateTime fecha) {}
     public record Estado(long orden, boolean permitida, Short puntaje, String comentario) {}

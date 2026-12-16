@@ -16,6 +16,8 @@ import { useCambiosSinGuardar } from '../../ui/admin/CambiosAdmin';
 import { GestionServicio } from './GestionServicio';
 import { CampoFecha } from '../../ui/CampoFecha';
 import { FiltroAdmin } from '../../ui/admin/FiltroAdmin';
+import { GestionesPanel } from './GestionesPanel';
+import { ResumenEstadoServicio } from './ResumenEstadoServicio';
 
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } as const;
 type Modo = 'cliente' | 'tecnico' | 'coordinacion';
@@ -43,17 +45,18 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
   const [emitido, setEmitido] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [gestionEditando, setGestionEditando] = useState(false);
+  const [casoEditando, setCasoEditando] = useState(false);
   const [error, setError] = useState('');
   const bloqueo = useRef(false);
   const actualizacion = useRef(onCambio); actualizacion.current = onCambio;
   const previo = useRef<string | null>(null);
   const a = c.datos;
   useCambiosSinGuardar(!!accion, ocupado);
-  useActualizacionVisible(c.actualizar, ocupado || c.cargando || !!accion || bloqueado || gestionEditando);
+  useActualizacionVisible(c.actualizar, ocupado || c.cargando || !!accion || bloqueado || gestionEditando || casoEditando);
   useEffect(() => {
-    onEdicion?.(!!accion || ocupado || gestionEditando);
+    onEdicion?.(!!accion || ocupado || gestionEditando || casoEditando);
     return () => onEdicion?.(false);
-  }, [accion, ocupado, gestionEditando, onEdicion]);
+  }, [accion, ocupado, gestionEditando, casoEditando, onEdicion]);
   useEffect(() => {
     if (!a) return;
     const firma = `${a.orden}:${a.estado}:${a.enTrayecto}:${a.revision}`;
@@ -70,7 +73,7 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
   useEffect(() => { if (!a?.enTrayecto) setEmitido(''); }, [a?.enTrayecto]);
   function cerrar() { setAccion(null); setMotivo(''); setFecha(''); setCodigo(''); setEvidencia(null); setMantenimiento(''); }
   async function ejecutar(fn: () => Promise<unknown>) {
-    if (bloqueo.current || gestionEditando) return;
+    if (bloqueo.current || gestionEditando || casoEditando) return;
     bloqueo.current = true; setOcupado(true); setError('');
     try { await fn(); cerrar(); c.actualizar(); actualizacion.current?.(); }
     catch (e) { setError(e instanceof Error ? e.message : 'No pudimos completar la acción.'); c.actualizar(); }
@@ -139,8 +142,9 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
     {c.error ? <Aviso tono="peligro">{c.error}</Aviso> : null}
     {error ? <Aviso tono="peligro">{error}</Aviso> : null}
     {c.cargando && !a ? <ActivityIndicator /> : null}
-    <BotonPrimario titulo="Actualizar atención" variante="secundario" deshabilitado={ocupado || !!accion || bloqueado || gestionEditando} onPress={c.actualizar} />
+    <BotonPrimario titulo="Actualizar atención" variante="secundario" deshabilitado={ocupado || !!accion || bloqueado || gestionEditando || casoEditando} onPress={c.actualizar} />
     {a ? <>
+      <ResumenEstadoServicio atencion={a} modo={modo} />
       {a.equipo ? <Texto>Equipo: {a.equipo}{a.sucursal ? ` · Sucursal: ${a.sucursal}` : ''}</Texto> : null}
       {a.estado === 'solicitado' && a.busqueda !== 'asignada' ? <Aviso tono={a.busqueda === 'sin_disponibilidad' ? 'advertencia' : 'info'}
         titulo={a.busqueda === 'sin_disponibilidad' ? 'Búsqueda sin disponibilidad' : 'Buscando un técnico de la empresa'}>
@@ -152,7 +156,7 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
       {a.estado === 'solicitado' && a.busqueda === 'asignada' ? <Aviso>Ya hay un técnico responsable.
         Consulta la agenda: todavía no comenzó el trayecto.</Aviso> : null}
       {a.estado === 'solicitado' && a.busqueda === 'sin_disponibilidad' && a.intento < 3 && modo === 'cliente'
-        ? <BotonPrimario titulo="Solicitar otro intento de asignación" deshabilitado={ocupado || !!accion || bloqueado}
+        ? <BotonPrimario titulo="Solicitar otro intento de asignación" deshabilitado={ocupado || !!accion || bloqueado || casoEditando}
           onPress={() => void ejecutar(() => repo.reintentar(orden, a.revision))} /> : null}
       {a.pausaMotivo ? <Aviso tono="advertencia" titulo="Atención pausada">{a.pausaMotivo}
         {a.reanudarEn ? ` · Continuación prevista: ${fechaHoraBolivia(a.reanudarEn)}` : ''}
@@ -160,7 +164,7 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
       {a.incidencia ? <Aviso tono="advertencia" titulo="Requiere coordinación">{a.incidencia}</Aviso> : null}
       {a.enTrayecto && !a.pausaMotivo && modo === 'cliente' ? <View style={{ gap: 10 }}>
         <Texto>Genera el código solo cuando el técnico esté contigo. No es un código de acceso ni un pago.</Texto>
-        <BotonPrimario titulo="Generar código para confirmar llegada" variante="secundario" deshabilitado={ocupado || bloqueado || !!accion}
+        <BotonPrimario titulo="Generar código para confirmar llegada" variante="secundario" deshabilitado={ocupado || bloqueado || !!accion || casoEditando}
           onPress={() => void ejecutar(async () => { setEmitido(await repo.codigo(orden)); })} />
         {emitido ? <><Texto variante="display" accessibilityLabel={`Código de encuentro ${emitido}`}>{emitido}</Texto>
           <Texto variante="caption">Válido por 10 minutos. Se muestra solo en esta pantalla y no se guarda en el dispositivo.</Texto></> : null}
@@ -172,10 +176,10 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
         {a.respuestaCliente ? <Texto>Respuesta: {a.respuestaCliente}</Texto> : null}
         {a.proximoMantenimiento ? <Texto>Próximo mantenimiento recomendado: {a.proximoMantenimiento}</Texto> : null}
         {a.evidenciaDisponible ? <BotonPrimario titulo="Descargar evidencia del trabajo" variante="secundario"
-          deshabilitado={ocupado || bloqueado || !!accion} onPress={() => void ejecutar(() => repo.descargarEvidencia(orden))} /> : null}
+          deshabilitado={ocupado || bloqueado || !!accion || casoEditando} onPress={() => void ejecutar(() => repo.descargarEvidencia(orden))} /> : null}
       </View> : null}
       {!accion ? <View style={fila}>{botones.map(b => <BotonPrimario key={b} titulo={etiquetas[b]} variante="secundario"
-        deshabilitado={ocupado || bloqueado || c.cargando || gestionEditando} onPress={() => { setError(''); setAccion(b); }} />)}</View> : <View style={{ gap: 12 }}>
+        deshabilitado={ocupado || bloqueado || c.cargando || gestionEditando || casoEditando} onPress={() => { setError(''); setAccion(b); }} />)}</View> : <View style={{ gap: 12 }}>
         <Texto variante="subtitulo">{etiquetas[accion]}</Texto>
         {accion === 'llegada' ? <CampoTexto etiqueta="Código del cliente (8 cifras)" value={codigo} maxLength={8}
           keyboardType="number-pad" editable={!ocupado} onChangeText={v => setCodigo(v.replace(/\D/g, ''))} /> : <>
@@ -202,7 +206,11 @@ export function AtencionLocal({ orden, modo, onCambio, onEdicion, bloqueado = fa
         <Texto variante="caption">{fechaHoraBolivia(e.creadoEn)} · {e.actor ?? 'Actor no registrado'}</Texto>
       </View>)}
       <GestionServicio atencion={a} modo={modo} onCambio={c.actualizar} onEdicion={setGestionEditando}
-        bloqueado={ocupado || !!accion || bloqueado} />
+        bloqueado={ocupado || !!accion || bloqueado || casoEditando} />
+      <GestionesPanel orden={orden} administracion={modo === 'coordinacion'} onEdicion={setCasoEditando} bloqueado={ocupado || !!accion || bloqueado || gestionEditando}
+        tipos={modo === 'tecnico' && !cerrado ? (a.entregadoEn ? ['ayuda','contacto','repuesto'] : ['ayuda','relevo','contacto','repuesto'])
+          : modo === 'cliente' ? (a.estado === 'finalizado' ? ['ayuda','reincidencia'] : ['ayuda'])
+            : !cerrado ? ['contacto','repuesto'] : []} />
     </> : null}
   </Tarjeta>;
 }

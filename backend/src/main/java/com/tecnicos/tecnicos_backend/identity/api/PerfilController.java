@@ -48,4 +48,9 @@ public class PerfilController {
         servicio.password(usuario.id(),r);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
+    @PostMapping("/sesiones/cerrar")
+    public ResponseEntity<Void> cerrarSesiones() {
+        servicio.cerrarSesiones();
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
 }

@@ -2,12 +2,8 @@ import { Platform } from 'react-native';
 import {
   Auditoria,
   Disputa,
-  LiquidacionAdmin,
-  MensajeModerado,
   NotificacionSistema,
   PaginaAdmin,
-  PuntoActivo,
-  ResumenOperativo,
 } from '../../domain/models/Backoffice';
 import { BackofficeRepository } from '../../domain/repositories/BackofficeRepository';
 import { apiClient } from './apiClient';
@@ -29,10 +25,6 @@ export class BackofficeApiRepository implements BackofficeRepository {
     } catch (e) {
       throw traducirError(e);
     }
-  }
-
-  resumen() {
-    return this.get<ResumenOperativo>('/api/admin/resumen-operativo');
   }
 
   disputas(estado: string, pagina: number) {
@@ -57,28 +49,9 @@ export class BackofficeApiRepository implements BackofficeRepository {
     return this.get<PaginaAdmin<Auditoria>>(`/api/admin/auditoria?pagina=${pagina}${filtro}`);
   }
 
-  moderacion(pendientes: boolean, pagina: number) {
-    return this.get<PaginaAdmin<MensajeModerado>>(
-      `/api/admin/moderacion?pagina=${pagina}&pendientes=${pendientes}`,
-    );
-  }
-
-  revisarMensaje(id: number, decision: 'sin_accion' | 'advertencia', nota: string) {
-    return this.post(`/api/admin/moderacion/${id}/revisar`, { decision, nota });
-  }
-
   notificaciones(tipo: string, pagina: number) {
     const filtro = tipo ? `&tipo=${encodeURIComponent(tipo)}` : '';
     return this.get<PaginaAdmin<NotificacionSistema>>(`/api/admin/notificaciones?pagina=${pagina}${filtro}`);
-  }
-
-  liquidaciones(estado: string, pagina: number) {
-    const filtro = estado ? `&estado=${encodeURIComponent(estado)}` : '';
-    return this.get<PaginaAdmin<LiquidacionAdmin>>(`/api/admin/liquidaciones?pagina=${pagina}${filtro}`);
-  }
-
-  mapa() {
-    return this.get<PuntoActivo[]>('/api/admin/mapa');
   }
 
   async descargarReporte(desde: string, hasta: string): Promise<void> {

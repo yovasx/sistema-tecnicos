@@ -31,6 +31,8 @@ jobs:
         run: npm run verificar:gps --prefix mobile
       - name: Verificar mapas y lectura GPS en primer plano
         run: npm run verificar:mapa --prefix mobile
+      - name: Verificar fechas y orientación de la demostración
+        run: npm run verificar:demo --prefix mobile
       - name: Arrancar el clon con un solo comando (sin imágenes propias previas)
         run: docker compose up -d
       - name: Esperar salud de todos los servicios

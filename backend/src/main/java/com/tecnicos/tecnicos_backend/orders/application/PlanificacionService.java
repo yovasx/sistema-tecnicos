@@ -21,8 +21,10 @@ public class PlanificacionService {
     private final AuditoriaContexto auditoria;
     private final ObjectMapper json;
     private final AlmacenArchivos archivos;
-    public PlanificacionService(JdbcTemplate jdbc,AuditoriaContexto auditoria,ObjectMapper json,AlmacenArchivos archivos) {
-        this.jdbc=jdbc;this.auditoria=auditoria;this.json=json;this.archivos=archivos;
+    private final RenderizadorInformeServicio renderizador;
+    public PlanificacionService(JdbcTemplate jdbc,AuditoriaContexto auditoria,ObjectMapper json,
+                                AlmacenArchivos archivos,RenderizadorInformeServicio renderizador) {
+        this.jdbc=jdbc;this.auditoria=auditoria;this.json=json;this.archivos=archivos;this.renderizador=renderizador;
     }
     private JsonNode datos(String sql,Object... args) { return json.readTree(jdbc.queryForObject(sql,String.class,args)); }
     private boolean admin(UsuarioAutenticado u) { return u.rol()==RolUsuario.administrador; }
@@ -172,7 +174,8 @@ public class PlanificacionService {
             """,orden);
         boolean definitivo=List.of("finalizado","cancelado").contains(cabecera.path("estado").asString());
         int version=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM orders.informes_servicio WHERE orden_id=?",Integer.class,orden);
-        String html=renderizar(cabecera,gestion(u,orden),version,definitivo);
+        String html=renderizador.renderizar(cabecera,gestion(u,orden),version,definitivo,
+            OffsetDateTime.now(ZoneId.of("America/La_Paz")));
         return jdbc.queryForObject("""
             INSERT INTO orders.informes_servicio(orden_id,version,revision_atencion,definitivo,contenido,emitido_por)
             VALUES(?,?,?,?,?,?) RETURNING id
@@ -185,42 +188,4 @@ public class PlanificacionService {
         if(filas.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND,"INFORME_NO_DISPONIBLE","El informe no está disponible.");
         return filas.getFirst();
     }
-    private String renderizar(JsonNode cabecera,JsonNode gestion,int version,boolean definitivo) {
-        var b=new StringBuilder("""
-            <!doctype html><html lang="es"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>Informe de servicio Fixly</title><style>body{font:16px system-ui;max-width:850px;margin:40px auto;padding:20px;color:#172238}
-            h1,h2{color:#154bad}dt{font-weight:bold}dd{margin:0 0 12px;white-space:pre-wrap}article{border:1px solid #ccd5e3;padding:16px;margin:12px 0}
-            @media print{body{margin:0}article{break-inside:avoid}}</style><h1>Fixly · Informe de servicio</h1>
-            """);
-        b.append("<p>").append(definitivo?"Informe final":"PROVISIONAL · Servicio todavía abierto").append(" · Versión ").append(version)
-            .append("</p><p>Emitido: ").append(escape(OffsetDateTime.now(ZoneId.of("America/La_Paz")).toString())).append(" · Hora de Bolivia.</p><dl>");
-        String[][] campos={{"orden","Orden"},{"categoria","Categoría"},{"estado","Estado"},{"creada","Solicitud registrada"},{"equipo","Equipo"},
-            {"sucursal","Sucursal"},{"descripcion","Falla declarada"},{"resultado","Resultado"},{"autorizadoBOB","Importe autorizado (BOB)"}};
-        for(var campo:campos) campo(b,campo[1],cabecera.path(campo[0]));
-        b.append("</dl>");
-        seccion(b,"Visitas",gestion.path("visitas"),new String[][]{{"id","Visita"},{"nombre","Técnico"},{"tipo","Tipo"},{"estado","Estado"},{"inicio","Inicio previsto"},
-            {"fin","Fin previsto"},{"trayectoEn","Inicio de trayecto"},{"llegadaEn","Llegada"},{"terminadaEn","Fin"},{"resultado","Resultado"},{"origen","Origen de los tiempos"}});
-        seccion(b,"Diagnósticos",gestion.path("diagnosticos"),new String[][]{{"hallazgo","Hallazgo"},{"resultado","Resultado"},{"recomendacion","Recomendación"},
-            {"repuesto","Repuesto"},{"responsable","Quién lo consigue"},{"fechaRepuesto","Fecha estimada"}});
-        seccion(b,"Entregas y correcciones",gestion.path("entregas"),new String[][]{{"version","Versión"},{"trabajo","Trabajo y materiales declarados"},
-            {"entregadoEn","Entrega"},{"conformidad","Conformidad"},{"respuesta","Respuesta del cliente"},{"mantenimiento","Mantenimiento recomendado"}});
-        return b.append("<p>Documento operativo privado. No es factura fiscal, comprobante de pago ni documento con firma digital. ")
-            .append("Las fechas ISO incluyen su desplazamiento horario. Los datos no registrados se indican expresamente. ")
-            .append("Las evidencias se descargan por separado con autenticación.</p></html>").toString();
-    }
-    private void seccion(StringBuilder b,String titulo,JsonNode filas,String[][] campos) {
-        b.append("<h2>").append(titulo).append("</h2>");
-        if(filas.isEmpty()) b.append("<p>Sin registros.</p>");
-        for(var fila:filas) { b.append("<article><dl>"); for(var c:campos) campo(b,c[1],fila.path(c[0])); b.append("</dl></article>"); }
-    }
-    private void campo(StringBuilder b,String titulo,JsonNode valor) {
-        String texto=valor.isMissingNode() || valor.isNull()?"No registrado":valor.asString();
-        if(texto.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
-            try { texto=OffsetDateTime.parse(texto).atZoneSameInstant(ZoneId.of("America/La_Paz"))
-                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))+" (Bolivia)"; }
-            catch(java.time.format.DateTimeParseException ignorada) { /* Conservar un texto que no es una fecha ISO. */ }
-        }
-        b.append("<dt>").append(titulo).append("</dt><dd>").append(escape(texto)).append("</dd>");
-    }
-    private String escape(String s) { return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;"); }
 }

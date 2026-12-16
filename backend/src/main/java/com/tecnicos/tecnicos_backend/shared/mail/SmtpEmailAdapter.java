@@ -44,6 +44,19 @@ public class SmtpEmailAdapter implements ServicioEmail {
     }
 
     @Override
+    public void enviarCambioCorreo(String destinatario, String codigo) {
+        var mensaje = new SimpleMailMessage();
+        mensaje.setFrom(remitente);
+        mensaje.setTo(destinatario);
+        mensaje.setSubject("Confirma tu nuevo correo de Fixly");
+        mensaje.setText("Solicitaste usar este correo para ingresar a Fixly. Tu código es: " + codigo
+            + "\nVence en 10 minutos y admite cinco intentos. No lo compartas."
+            + "\nTu correo anterior se conserva hasta confirmar. Al confirmar se cerrarán todas tus sesiones."
+            + "\nSi no solicitaste este cambio, ignora el mensaje.");
+        correo.send(mensaje);
+    }
+
+    @Override
     public void enviarCodigo(String destinatario, String codigo) {
         var mensaje = new SimpleMailMessage();
         mensaje.setFrom(remitente);

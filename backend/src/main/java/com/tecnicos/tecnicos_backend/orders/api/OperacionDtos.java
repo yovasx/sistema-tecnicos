@@ -37,6 +37,4 @@ public final class OperacionDtos {
         @NotNull(message="Agrega los conceptos.") @Size(min=1,max=20,message="Agrega entre 1 y 20 conceptos.") List<@Valid ItemNuevo> items) {}
     public record Respuesta(@NotNull(message="Confirma tu decisión.") Boolean acepta,
         @Size(max=500,message="El motivo no puede superar 500 caracteres.") String motivo) {}
-    public record Liquidacion(long id,long orden,BigDecimal bruto,BigDecimal comision,BigDecimal neto,
-        String moneda,String estado,OffsetDateTime creadaEn) {}
 }

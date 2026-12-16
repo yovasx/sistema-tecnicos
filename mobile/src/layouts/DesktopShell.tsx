@@ -11,6 +11,7 @@ import { Aviso } from '../ui/Aviso';
 import { BotonPrimario } from '../ui/BotonPrimario';
 import { leerRutaAdmin, guardarRutaAdmin, guardarRutaOrdenAdmin } from '../infrastructure/navigation/rutaAdmin';
 import { DestinoAdmin, NavegacionAdmin } from '../navigation/NavegacionAdmin';
+import { useNotificaciones } from '../session/NotificacionesProvider';
 
 export interface DesktopShellProps {
   secciones: Seccion[];
@@ -29,6 +30,7 @@ export function DesktopShell({ secciones, etiqueta }: DesktopShellProps) {
 }
 function ContenidoDesktop({ secciones, etiqueta }: DesktopShellProps) {
   const { usuario, cerrarSesion } = useSesion();
+  const notificaciones = useNotificaciones();
   const [activa, setActiva] = useState(() => {
     const ruta = etiqueta === 'Backoffice' ? leerRutaAdmin().seccion : '';
     return secciones.some(s => s.clave === ruta) ? ruta : secciones[0].clave;
@@ -68,7 +70,7 @@ function ContenidoDesktop({ secciones, etiqueta }: DesktopShellProps) {
         </View>
 
         <ScrollView style={estilos.lista} contentContainerStyle={estilos.listaContenido}>
-          {secciones.filter(s => s.clave !== 'perfil').map((s, indice, lista) => {
+          {secciones.filter(s => s.clave !== 'perfil' && !s.oculta).map((s, indice, lista) => {
             const esActiva = s.clave === activa;
             return (
               <Fragment key={s.clave}>
@@ -124,6 +126,12 @@ function ContenidoDesktop({ secciones, etiqueta }: DesktopShellProps) {
       <View style={estilos.principal}>
         <View style={estilos.topbar}>
           <Texto variante="subtitulo">{actual.titulo}</Texto>
+          {usuario?.rol !== 'administrador' ? <Pressable accessibilityRole="button"
+            accessibilityLabel={`Abrir notificaciones: ${notificaciones.pendientes} pendientes`}
+            onPress={() => navegar('notificaciones')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="notifications-outline" size={22} color={colores.marca} />
+            <Chip texto={String(notificaciones.pendientes)} tono="marca" />
+          </Pressable> : null}
           <Pressable accessibilityRole="button"
             accessibilityLabel={`Cuenta de sesión: ${usuario?.nombre ?? '—'}. Abrir mi perfil`}
             onPress={() => navegar('perfil')} style={estilos.identidadSesion}>

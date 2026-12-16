@@ -8,29 +8,19 @@ import { CampoTexto } from '../../ui/CampoTexto';
 import { Encabezado } from '../../ui/Encabezado';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { Texto } from '../../ui/Texto';
-
-function hoyMenos(dias: number) {
-  const fecha = new Date(Date.now() - dias * 86400000);
-  return fecha.toISOString().slice(0, 10);
-}
-
-function fechaValida(valor: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || valor.startsWith('0000')) return false;
-  const fecha = new Date(`${valor}T00:00:00Z`);
-  return !isNaN(fecha.valueOf()) && fecha.toISOString().slice(0, 10) === valor;
-}
+import { fechaBolivia, rangoReporteValido } from '../../domain/fechasBolivia';
 
 export function ReportesAdminScreen() {
   const { esDesktop } = useResponsive();
-  const [desde, setDesde] = useState(hoyMenos(30));
-  const [hasta, setHasta] = useState(hoyMenos(0));
+  const [desde, setDesde] = useState(() => fechaBolivia(30));
+  const [hasta, setHasta] = useState(() => fechaBolivia());
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [descargado, setDescargado] = useState(false);
 
   if (!esDesktop) return <Aviso>El panel administrativo se usa desde el backoffice web.</Aviso>;
 
-  const invalido = !fechaValida(desde) || !fechaValida(hasta) || desde > hasta;
+  const invalido = !rangoReporteValido(desde, hasta);
 
   async function descargar() {
     if (ocupado || invalido) return;

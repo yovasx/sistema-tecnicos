@@ -29,6 +29,16 @@ navegación ni se usa en los flujos nuevos.
 
 ## Estado actual
 
+### Demostración y validación funcional
+
+Gestiones privadas con respuestas de coordinación, ayuda sobre el siguiente
+paso, notificaciones internas, cambio de correo local verificado en Mailpit,
+cierre global de sesiones y calificaciones con contexto y revisión.
+Consulta [alcance y límites](docs/demo-validacion-funcional.md),
+[diagramas](docs/estados-y-secuencias.md) y
+[preguntas de defensa](docs/defensa-preguntas-y-respuestas.txt).
+La validación con personas está preparada, **no ejecutada**.
+
 ### Agenda y calidad operativa
 
 La evolución actual separa **orden responsable** de **visita activa**: las pausas
@@ -118,11 +128,8 @@ defecto; si necesitas `psql` o `bootRun` desde el host:
 docker compose -f docker-compose.yml -f docker-compose.desarrollo.yml up -d postgres
 ```
 
-RabbitMQ no es necesario para la demo. Si más adelante se usa mensajería:
-
-```powershell
-docker compose --profile mensajeria up -d
-```
+Las conversaciones y notificaciones internas no requieren RabbitMQ. Mailpit
+captura los correos de cuenta; no es un servicio push ni envía el chat por correo.
 
 ### Usuarios demo
 

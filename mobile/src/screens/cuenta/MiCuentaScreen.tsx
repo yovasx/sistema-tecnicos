@@ -24,12 +24,14 @@ import { ReputacionPropia } from './ReputacionPropia';
 import { ConfiguracionHogar } from './ConfiguracionHogar';
 import { useConsulta } from '../useConsulta';
 import { Estrellas } from '../../ui/Estrellas';
+import { GestionesPanel } from '../servicios/GestionesPanel';
+import { CambioCorreo } from './CambioCorreo';
 
 const accesoVisible = { password: 'Contraseña Fixly', google: 'Google', google_y_password: 'Google y contraseña Fixly' };
 const rolVisible = { cliente: 'Cliente', tecnico: 'Técnico', administrador: 'Administrador' };
 const errorTexto = (e: unknown) => e instanceof Error ? e.message : 'No pudimos completar la operación.';
 const fila = { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } as const;
-type SeccionCuenta = 'resumen' | 'datos' | 'seguridad' | 'direcciones' | 'calificaciones' | 'profesional';
+type SeccionCuenta = 'resumen' | 'datos' | 'seguridad' | 'direcciones' | 'calificaciones' | 'profesional' | 'ayuda';
 
 /** Datos propios, no un CRUD administrativo ni una edición del expediente técnico. */
 export function MiCuentaScreen() {
@@ -46,7 +48,10 @@ export function MiCuentaScreen() {
   const [cambiandoFoto, setCambiandoFoto] = useState(false);
   const [calificando, setCalificando] = useState(false);
   const [guardandoPreferencias, setGuardandoPreferencias] = useState(false);
-  const interaccionSecundaria = vinculando || editandoDireccion || cambiandoFoto || calificando || guardandoPreferencias;
+  const [gestionEditando, setGestionEditando] = useState(false);
+  const [cambiandoCorreo, setCambiandoCorreo] = useState(false);
+  const [cerrandoSesiones, setCerrandoSesiones] = useState(false);
+  const interaccionSecundaria = vinculando || editandoDireccion || cambiandoFoto || calificando || guardandoPreferencias || gestionEditando || cambiandoCorreo || cerrandoSesiones;
   useCambiosSinGuardar(false, cambiandoFoto);
   const peticion = useRef(0);
   const cargar = useCallback(async () => {
@@ -69,6 +74,7 @@ export function MiCuentaScreen() {
     ...(cuenta?.rol === 'cliente' && cuenta.tipoCliente === 'persona' ? [['direcciones', 'Direcciones'] as [SeccionCuenta, string]] : []),
     ...(cuenta?.rol !== 'administrador' ? [['calificaciones', 'Calificaciones'] as [SeccionCuenta, string]] : []),
     ...(cuenta?.rol === 'tecnico' ? [['profesional', 'Perfil profesional'] as [SeccionCuenta, string]] : []),
+    ['ayuda', 'Ayuda y gestiones'],
   ];
   const contenido = <View style={{ gap: 20, width: '100%', maxWidth: 1080 }}>
     <Encabezado titulo="Mi cuenta" subtitulo="Tus datos, seguridad y calificaciones, en un solo lugar."
@@ -129,7 +135,7 @@ export function MiCuentaScreen() {
               <Dato etiqueta="Razón social" valor={cuenta.razonSocial} /><Dato etiqueta="NIT" valor={cuenta.nit} />
             </> : null}
             <Dato etiqueta="Correo de acceso" valor={cuenta.email} />
-            <Aviso>El correo, el rol y el tipo de cuenta no se cambian desde aquí.
+            <Aviso>El correo se gestiona en Seguridad; el rol y el tipo de cuenta no se cambian desde aquí.
               {cuenta.rol === 'tecnico' && cuenta.estadoValidacion === 'aprobado' ? ' Tu identidad técnica aprobada requiere revisión documental; puedes actualizar el teléfono.' : ''}</Aviso>
             {cuenta.rol !== 'administrador' ? <FotoPerfil key={cuenta.fotoUrl ?? 'sin-foto'} cuenta={cuenta} onCambio={setCuenta}
               onInteraccion={setCambiandoFoto} /> : null}
@@ -146,14 +152,26 @@ export function MiCuentaScreen() {
                 deshabilitado={interaccionSecundaria}
                 onPress={() => { setMensaje(''); setVista('password'); }} />
             </>}
-            {!editandoDireccion && !cambiandoFoto && cuenta.acceso === 'password' && (cuenta.rol === 'tecnico' || (cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona')) ?
+            {!editandoDireccion && !cambiandoFoto && !cambiandoCorreo && !cerrandoSesiones && cuenta.acceso === 'password' && (cuenta.rol === 'tecnico' || (cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona')) ?
               <VincularGoogle onInteraccion={setVinculando} onVinculado={() => { void cargar(); }} /> : null}
+            {cuenta.acceso === 'password' ? <CambioCorreo onEdicion={setCambiandoCorreo}
+              bloqueado={vinculando || cerrandoSesiones || guardandoPreferencias} />
+              : <Aviso>Tu correo está asociado a Google. Este apartado no cambia ni fusiona esa identidad.</Aviso>}
+            <CierreGlobalSesiones onEdicion={setCerrandoSesiones} bloqueado={vinculando || cambiandoCorreo || guardandoPreferencias} />
           </Tarjeta> : null}
-          {seccion === 'seguridad' && cuenta.rol === 'cliente' && !vinculando ?
+          {seccion === 'seguridad' && cuenta.rol === 'cliente' && !vinculando && !cambiandoCorreo && !cerrandoSesiones ?
             <ConfiguracionHogar onEdicion={setGuardandoPreferencias} /> : null}
           {seccion === 'direcciones' && cuenta.rol === 'cliente' && cuenta.tipoCliente === 'persona' ?
             <DireccionesCliente onEdicion={setEditandoDireccion} /> : null}
           {seccion === 'calificaciones' && cuenta.rol !== 'administrador' ? <ReputacionPropia onEdicion={setCalificando} /> : null}
+          {seccion === 'ayuda' ? <>
+            <Aviso titulo="Ayuda rápida">Una reserva confirmada no inicia el viaje. Una cotización aceptada no es un pago.
+              La entrega requiere revisión del cliente. El GPS solo se comparte con consentimiento durante el trayecto.
+              Para problemas de un servicio, abre su atención y registra una gestión vinculada.</Aviso>
+            <GestionesPanel tipos={cuenta.rol === 'tecnico' && cuenta.estadoValidacion === 'aprobado'
+              ? ['ayuda','identidad','desactivacion','datos_personales'] : ['ayuda','desactivacion','datos_personales']}
+              onEdicion={setGestionEditando} />
+          </> : null}
           {seccion === 'profesional' && cuenta.rol === 'tecnico' ? <Tarjeta style={{ gap: 16 }}>
             <Texto variante="subtitulo">Perfil profesional</Texto>
             <Dato etiqueta="Validación documental" valor={cuenta.estadoValidacion || 'Sin expediente registrado'} />
@@ -171,6 +189,32 @@ export function MiCuentaScreen() {
       {contenido}
     </ScrollView>
   </SafeAreaView></ContenedorApp>;
+}
+
+function CierreGlobalSesiones({ onEdicion, bloqueado }: { onEdicion: (activa: boolean) => void; bloqueado: boolean }) {
+  const { cerrarSesion } = useSesion();
+  const [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const bloqueo = useRef(false);
+  useCambiosSinGuardar(confirmar, ocupado);
+  useEffect(() => { onEdicion(confirmar || ocupado); return () => onEdicion(false); }, [confirmar, ocupado, onEdicion]);
+  return <View style={{ gap: 10 }}>
+    <BotonPrimario titulo="Cerrar todas mis sesiones" variante="secundario" deshabilitado={ocupado || bloqueado}
+      onPress={() => setConfirmar(true)} />
+    {confirmar ? <>
+      <Aviso tono="advertencia">Se cerrarán tus sesiones en todos los dispositivos, incluida esta, y se retirará el GPS compartido.
+        Tus órdenes y datos no se eliminan. Después debes volver a ingresar.</Aviso>
+      {error ? <Aviso tono="peligro">{error}</Aviso> : null}
+      <BotonPrimario titulo="Confirmar cierre de todas mis sesiones" cargando={ocupado} onPress={() => {
+        if (bloqueo.current) return;
+        bloqueo.current = true; setOcupado(true); setError('');
+        void perfilRepository.cerrarSesiones().then(() => cerrarSesion())
+          .catch(e => setError(errorTexto(e))).finally(() => { bloqueo.current = false; setOcupado(false); });
+      }} />
+      <BotonPrimario titulo="Cancelar cierre de sesiones" variante="secundario" deshabilitado={ocupado} onPress={() => setConfirmar(false)} />
+    </> : null}
+  </View>;
 }
 
 function AccesoCuenta({ icono, titulo, detalle, onPress }: {
