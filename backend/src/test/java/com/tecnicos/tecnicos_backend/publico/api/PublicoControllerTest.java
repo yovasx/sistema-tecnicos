@@ -39,10 +39,10 @@ class PublicoControllerTest {
 
     @Test
     void una_categoria_sin_tarifa_vigente_igual_se_muestra() throws Exception {
-        // Las tres categorías sembradas tienen tarifa, pero el LEFT JOIN LATERAL
+        // Las categorías sembradas tienen tarifa, pero el LEFT JOIN LATERAL
         // garantiza que el catálogo no se rompa si una queda sin precio.
         mvc.perform(get("/api/publico/categorias"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3));
+                .andExpect(jsonPath("$.length()").value(10));
     }
 }

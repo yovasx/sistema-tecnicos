@@ -87,6 +87,9 @@ export function DashboardAdminScreen() {
           </View>
         </ScrollView>
         {totalPeriodo === 0 ? <Aviso>No hay solicitudes registradas en este período.</Aviso> : null}
+        {datos.demostracionesPeriodo > 0 ? <Aviso tono="advertencia">
+          Incluye {datos.demostracionesPeriodo} órdenes DEMO ficticias precargadas. No acreditan servicios reales.
+        </Aviso> : null}
         <Texto variante="caption">Cuenta las órdenes creadas, aunque después hayan finalizado o sido canceladas.
           Los indicadores superiores muestran el estado actual, no el período del gráfico.</Texto>
       </Tarjeta>

@@ -17,18 +17,22 @@ export function ReportesAdminScreen() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [descargado, setDescargado] = useState(false);
+  const [password, setPassword] = useState('');
+  const [respaldo, setRespaldo] = useState(false);
+  const [errorRespaldo, setErrorRespaldo] = useState('');
+  const [respaldoDescargado, setRespaldoDescargado] = useState(false);
 
   if (!esDesktop) return <Aviso>El panel administrativo se usa desde el backoffice web.</Aviso>;
 
   const invalido = !rangoReporteValido(desde, hasta);
 
-  async function descargar() {
+  async function descargar(formato: 'csv' | 'pdf' = 'csv') {
     if (ocupado || invalido) return;
     setOcupado(true);
     setError('');
     setDescargado(false);
     try {
-      await backofficeRepository.descargarReporte(desde, hasta);
+      await backofficeRepository.descargarReporte(desde, hasta, formato);
       setDescargado(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No pudimos generar el reporte.');
@@ -37,8 +41,21 @@ export function ReportesAdminScreen() {
     }
   }
 
+  async function respaldar() {
+    if (respaldo || !password) return;
+    setRespaldo(true); setErrorRespaldo(''); setRespaldoDescargado(false);
+    const clave = password;
+    setPassword('');
+    try {
+      await backofficeRepository.descargarRespaldo(clave);
+      setRespaldoDescargado(true);
+    } catch (e) {
+      setErrorRespaldo(e instanceof Error ? e.message : 'No pudimos generar el respaldo.');
+    } finally { setRespaldo(false); }
+  }
+
   return <View style={s.raiz}>
-    <Encabezado titulo="Reportes" subtitulo="Exporta las órdenes reales del período en formato CSV." />
+    <Encabezado titulo="Reportes y respaldos" subtitulo="Exporta órdenes registradas y descarga una copia privada de la base." />
     <Tarjeta relleno={20} style={{ gap: 16 }}>
       <Texto variante="subtitulo">Órdenes por fecha de creación</Texto>
       <Texto variante="caption">Incluye categoría, estado, urgencia, técnico asignado y el total de la última
@@ -52,12 +69,28 @@ export function ReportesAdminScreen() {
       {invalido ? <Aviso tono="advertencia">Escribe fechas válidas con formato AAAA-MM-DD y un rango de hasta
         366 días.</Aviso> : null}
       {error ? <Aviso tono="peligro">{error}</Aviso> : null}
-      {descargado ? <Aviso tono="exito">El archivo CSV se descargó en tu navegador.</Aviso> : null}
+      {descargado ? <Aviso tono="exito">El reporte se descargó en tu navegador.</Aviso> : null}
       <BotonPrimario titulo="Descargar reporte CSV" cargando={ocupado} deshabilitado={invalido}
         onPress={() => void descargar()} />
+      <BotonPrimario titulo="Descargar resumen PDF" variante="secundario"
+        deshabilitado={invalido || ocupado} onPress={() => void descargar('pdf')} />
     </Tarjeta>
     <Texto variante="caption">El reporte no contiene direcciones, teléfonos ni documentos. Los importes
       corresponden a cotizaciones aceptadas, no a cobros confirmados.</Texto>
+    <Tarjeta relleno={20} style={{ gap: 16 }}>
+      <Texto variante="subtitulo">Copia de seguridad de la base de datos</Texto>
+      <Aviso tono="advertencia">El archivo contiene datos privados, hashes de contraseñas e información
+        de cuentas. Guárdalo en un lugar protegido y no lo compartas. No incluye documentos ni fotos
+        del volumen de archivos; respáldalos por separado.</Aviso>
+      <Texto variante="caption">Descarga lógica PostgreSQL, máximo 64 MB y 90 segundos de generación.
+        Una solicitud por minuto. La descarga no modifica ni restaura datos.</Texto>
+      <CampoTexto etiqueta="Contraseña administrativa actual" value={password}
+        onChangeText={setPassword} secureTextEntry maxLength={72} />
+      {errorRespaldo ? <Aviso tono="peligro">{errorRespaldo}</Aviso> : null}
+      {respaldoDescargado ? <Aviso tono="exito">El respaldo se descargó. Conserva también una copia de los documentos.</Aviso> : null}
+      <BotonPrimario titulo="Confirmar y descargar respaldo" cargando={respaldo}
+        deshabilitado={!password || respaldo} onPress={() => void respaldar()} />
+    </Tarjeta>
   </View>;
 }
 

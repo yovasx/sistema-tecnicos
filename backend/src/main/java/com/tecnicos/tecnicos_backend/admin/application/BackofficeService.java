@@ -106,7 +106,7 @@ public class BackofficeService {
             SELECT o.id, c.nombre categoria, o.estado::text, o.tarifa_urgencia,
                    o.creado_en AS creada,
                    CASE WHEN t.eliminado_en IS NULL THEN NULLIF(concat_ws(' ',t.nombre,t.apellido),'') END tecnico,
-                   q.total, q.moneda
+                    q.total, q.moneda, o.es_demo
             FROM orders.ordenes_servicio o
             JOIN orders.categorias_servicio c ON c.id=o.categoria_id
             LEFT JOIN identity.usuarios t ON t.id=o.tecnico_id
@@ -118,11 +118,11 @@ public class BackofficeService {
             ORDER BY o.id
             """, (r, n) -> new Object[]{r.getLong("id"), r.getString("categoria"), r.getString("estado"),
             r.getBoolean("tarifa_urgencia"), r.getObject("creada", OffsetDateTime.class),
-            r.getString("tecnico"), r.getBigDecimal("total"), r.getString("moneda")},
+             r.getString("tecnico"), r.getBigDecimal("total"), r.getString("moneda"), r.getBoolean("es_demo")},
             desde.atStartOfDay(BOLIVIA).toOffsetDateTime(),
             hasta.plusDays(1).atStartOfDay(BOLIVIA).toOffsetDateTime());
         var salida = new StringBuilder("\uFEFF");
-        salida.append("Orden,Categoría,Estado,Urgente,Creada (Bolivia),Técnico,Total cotizado,Moneda\r\n");
+        salida.append("Orden,Categoría,Estado,Urgente,Creada (Bolivia),Técnico,Total cotizado,Moneda,Datos de demostración\r\n");
         for (Object[] f : filas) {
             salida.append(f[0]).append(',')
                 .append(csv((String) f[1])).append(',')
@@ -132,7 +132,8 @@ public class BackofficeService {
                     .toLocalDateTime().toString()).append(',')
                 .append(csv((String) f[5])).append(',')
                 .append(f[6] == null ? "" : ((BigDecimal) f[6]).toPlainString()).append(',')
-                .append(csv((String) f[7])).append("\r\n");
+                .append(csv((String) f[7])).append(',')
+                .append(Boolean.TRUE.equals(f[8]) ? "Sí" : "No").append("\r\n");
         }
         return salida.toString();
     }
@@ -142,6 +143,78 @@ public class BackofficeService {
         String seguro = PREFIJO_FORMULA_CSV.matcher(valor).find() ? "'" + valor : valor;
         String limpio = seguro.replace("\"", "\"\"");
         return "\"" + limpio + "\"";
+    }
+
+    /** Resumen operativo, no factura ni sustituto de informes de servicio versionados. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public byte[] reportePdf(LocalDate desde, LocalDate hasta) {
+        if (desde == null || hasta == null || desde.isAfter(hasta) || hasta.isAfter(desde.plusDays(365)))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "FILTROS_INVALIDOS",
+                "Selecciona un rango de fechas válido de hasta 366 días.");
+        var lineas = new java.util.ArrayList<String>();
+        lineas.add("Fixly - Resumen operativo de órdenes");
+        lineas.add("Período: " + desde + " al " + hasta + " (Bolivia, días incluidos)");
+        lineas.add("Agrupación por categoría y estado. Sin datos de contacto.");
+        lineas.add("No representa pagos, facturas ni validación de trabajo físico.");
+        lineas.add("DEMO = historia ficticia precargada, separada de otras órdenes.");
+        lineas.add("");
+        lineas.addAll(jdbc.query("""
+            SELECT c.nombre, o.estado::text, o.es_demo, count(*) cantidad
+            FROM orders.ordenes_servicio o JOIN orders.categorias_servicio c ON c.id=o.categoria_id
+            WHERE o.creado_en>=? AND o.creado_en<?
+            GROUP BY c.nombre,o.estado,o.es_demo ORDER BY c.nombre,o.estado,o.es_demo
+            """, (r,n) -> (r.getBoolean("es_demo") ? "DEMO | " : "Registrada | ") + r.getString("nombre") + " | " + switch (r.getString("estado")) {
+                case "solicitado" -> "Solicitado";
+                case "en_camino" -> "En camino";
+                case "en_diagnostico" -> "En diagnóstico";
+                case "en_reparacion" -> "En reparación";
+                case "finalizado" -> "Finalizado";
+                default -> "Cancelado";
+            } + " | " + r.getLong("cantidad"),
+            desde.atStartOfDay(BOLIVIA).toOffsetDateTime(),
+            hasta.plusDays(1).atStartOfDay(BOLIVIA).toOffsetDateTime()));
+        if (lineas.size()==6) lineas.add("No hay órdenes en este período.");
+        try (var documento=new org.apache.pdfbox.pdmodel.PDDocument();
+             var salida=new java.io.ByteArrayOutputStream()) {
+            var fuente=new org.apache.pdfbox.pdmodel.font.PDType1Font(
+                org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA);
+            var ajustadas=new java.util.ArrayList<String>();
+            for (String linea:lineas) {
+                var texto=new StringBuilder();
+                for (char letra:linea.toCharArray()) {
+                    try { fuente.encode(String.valueOf(letra)); texto.append(letra); }
+                    catch (IllegalArgumentException e) { texto.append('?'); }
+                }
+                String resto=texto.toString();
+                while (fuente.getStringWidth(resto)*11/1000>520) {
+                    int fin=resto.length();
+                    while (fuente.getStringWidth(resto.substring(0,fin))*11/1000>520) fin--;
+                    ajustadas.add(resto.substring(0,fin)); resto=resto.substring(fin);
+                }
+                ajustadas.add(resto);
+            }
+            lineas=ajustadas;
+            for (int inicio=0; inicio<lineas.size(); inicio+=45) {
+                var pagina=new org.apache.pdfbox.pdmodel.PDPage();
+                documento.addPage(pagina);
+                try (var contenido=new org.apache.pdfbox.pdmodel.PDPageContentStream(documento,pagina)) {
+                    contenido.beginText();
+                    contenido.setFont(fuente,11);
+                    contenido.setLeading(16);
+                    contenido.newLineAtOffset(40,750);
+                    for (int i=inicio;i<Math.min(inicio+45,lineas.size());i++) {
+                        contenido.showText(lineas.get(i));
+                        contenido.newLine();
+                    }
+                    contenido.endText();
+                }
+            }
+            documento.save(salida);
+            return salida.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"REPORTE_NO_DISPONIBLE",
+                "No pudimos generar el reporte PDF.");
+        }
     }
 
     private static void pagina(int p) {

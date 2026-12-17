@@ -12,5 +12,6 @@ export interface BackofficeRepository {
   abrirDisputa(orden: number, motivo: string): Promise<void>;
   auditoria(origen: string, pagina: number): Promise<PaginaAdmin<Auditoria>>;
   notificaciones(tipo: string, pagina: number): Promise<PaginaAdmin<NotificacionSistema>>;
-  descargarReporte(desde: string, hasta: string): Promise<void>;
+  descargarReporte(desde: string, hasta: string, formato?: 'csv' | 'pdf'): Promise<void>;
+  descargarRespaldo(passwordAdmin: string): Promise<void>;
 }

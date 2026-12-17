@@ -8,7 +8,7 @@ import java.util.List;
 public record DashboardAdmin(
         OffsetDateTime generadoEn, LocalDate desde, LocalDate hasta,
         Metricas metricas, List<Dia> solicitudesPorDia,
-        List<Solicitud> solicitudesPendientes, List<Expediente> expedientesPendientes) {
+        List<Solicitud> solicitudesPendientes, List<Expediente> expedientesPendientes, long demostracionesPeriodo) {
     public record Metricas(long ordenesAbiertas, long solicitudesSinAsignar, long expedientesEnRevision,
                            long tecnicosActivosAprobados, long usuariosActivos, long categoriasActivas) {}
     public record Dia(LocalDate fecha, long solicitudes) {}
