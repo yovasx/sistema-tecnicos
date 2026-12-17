@@ -39,14 +39,19 @@ class SolicitudesControllerTest {
         clienteId=jdbc.queryForObject("SELECT id FROM identity.usuarios WHERE email='maria.quispe@ejemplo.bo'",Long.class);
         categoria=jdbc.queryForObject("SELECT id FROM orders.categorias_servicio WHERE nombre='Plomería'",Integer.class);
     }
-    @Test void crea_solicitado_con_actor_cliente_y_sin_asignacion_importes_ni_ofertas() throws Exception {
+    @Test void crea_solicitado_con_actor_cliente_y_sin_asignacion_ni_importes() throws Exception {
         var r=mvc.perform(solicitud(clave,cliente).param("cliente_id","1")).andExpect(status().isCreated())
             .andExpect(jsonPath("$.estado").value("solicitado")).andExpect(jsonPath("$.creada").value(true)).andReturn();
         long id=id(r);
         assertThat(jdbc.queryForObject("SELECT cliente_id FROM orders.ordenes_servicio WHERE id=?",Long.class,id)).isEqualTo(clienteId);
         assertThat(jdbc.queryForObject("SELECT tecnico_id FROM orders.ordenes_servicio WHERE id=?",Long.class,id)).isNull();
         assertThat(jdbc.queryForObject("SELECT usuario_id FROM orders.transiciones_estado WHERE orden_id=?",Long.class,id)).isEqualTo(clienteId);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders.ofertas_orden WHERE orden_id=?",Integer.class,id)).isZero();
+        // El despacho vigente puede enviar ofertas a candidatos compatibles, pero no asignar.
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM orders.ofertas_orden WHERE orden_id=? AND estado='aceptada'
+            """,Integer.class,id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM orders.ofertas_orden WHERE orden_id=?",Integer.class,id))
+            .isBetween(0,18);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM billing.cotizaciones WHERE orden_id=?",Integer.class,id)).isZero();
         mvc.perform(get("/api/ordenes/"+id).header("Authorization","Bearer "+cliente))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
@@ -214,6 +219,7 @@ class SolicitudesControllerTest {
                 String url=jdbc.queryForObject("SELECT foto_evidencia_url FROM orders.ordenes_servicio WHERE id=?",String.class,id);
                 jdbc.update("DELETE FROM orders.busquedas_servicio WHERE orden_id=?",id);
                 jdbc.update("DELETE FROM orders.atenciones WHERE orden_id=?",id);
+                jdbc.update("DELETE FROM notification.notificaciones WHERE orden_id=?",id);
                 jdbc.update("DELETE FROM orders.ordenes_servicio WHERE id=?",id);
                 if(url!=null) Files.deleteIfExists(archivos.resolve(url.substring(1)));
             }

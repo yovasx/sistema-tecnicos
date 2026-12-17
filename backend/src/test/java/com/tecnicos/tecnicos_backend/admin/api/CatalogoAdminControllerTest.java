@@ -49,9 +49,9 @@ class CatalogoAdminControllerTest {
         MvcResult resultado = mvc.perform(post("/api/admin/categorias")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpoCategoria("Carpintería", "70.00", "12.50", true)))
+                        .content(cuerpoCategoria("Carpintería prueba", "70.00", "12.50", true)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.nombre").value("Carpintería"))
+                .andExpect(jsonPath("$.nombre").value("Carpintería prueba"))
                 .andExpect(jsonPath("$.activa").value(true))
                 .andExpect(jsonPath("$.tarifaVisita").value(70.00))
                 .andExpect(jsonPath("$.tarifaHora").value(80.00))
@@ -78,7 +78,7 @@ class CatalogoAdminControllerTest {
                 """, id);
         assertThat(auditoria.get("accion")).isEqualTo("crear");
         assertThat(auditoria.get("antes")).isNull();
-        assertThat(String.valueOf(auditoria.get("despues"))).contains("Carpintería");
+        assertThat(String.valueOf(auditoria.get("despues"))).contains("Carpintería prueba");
     }
 
     @Test
@@ -162,25 +162,25 @@ class CatalogoAdminControllerTest {
     @Test
     void desactivar_oculta_del_catalogo_publico_sin_borrar_nada() throws Exception {
         String token = tokenAdmin();
-        Integer id = crear(token, "Cerrajería", "45.00", "15.00");
+        Integer id = crear(token, "Cerrajería prueba", "45.00", "15.00");
 
         mvc.perform(put("/api/admin/categorias/" + id)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpoCategoria("Cerrajería", "45.00", "15.00", false)))
+                        .content(cuerpoCategoria("Cerrajería prueba", "45.00", "15.00", false)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activa").value(false));
 
         String publico = cuerpo(mvc.perform(get("/api/publico/categorias"))
                 .andExpect(status().isOk())
                 .andReturn());
-        assertThat(publico).doesNotContain("Cerrajería");
+        assertThat(publico).doesNotContain("Cerrajería prueba");
 
         String admin = cuerpo(mvc.perform(get("/api/admin/categorias")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn());
-        assertThat(admin).contains("Cerrajería").contains("\"activa\":false");
+        assertThat(admin).contains("Cerrajería prueba").contains("\"activa\":false");
 
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM orders.categorias_servicio WHERE id = ?", Integer.class, id))
@@ -231,13 +231,13 @@ class CatalogoAdminControllerTest {
     @Test
     void cambiar_solo_el_estado_no_renueva_precios_ni_comisiones() throws Exception {
         String token = tokenAdmin();
-        Integer id = crear(token, "Pintura", "65.00", "14.00");
+        Integer id = crear(token, "Pintura prueba", "65.00", "14.00");
         jdbc.update("UPDATE billing.tarifas SET vigente_desde=CURRENT_DATE-5 WHERE categoria_id=?", id);
         jdbc.update("UPDATE billing.comisiones SET vigente_desde=CURRENT_DATE-5 WHERE categoria_id=?", id);
         mvc.perform(put("/api/admin/categorias/" + id)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpoCategoria("Pintura", "65.00", "14.00", false)))
+                        .content(cuerpoCategoria("Pintura prueba", "65.00", "14.00", false)))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM billing.tarifas WHERE categoria_id=?",
                 Integer.class, id)).isEqualTo(1);
@@ -250,19 +250,19 @@ class CatalogoAdminControllerTest {
     @Test
     void reactivar_publica_el_precio_actual_sin_exponer_la_comision() throws Exception {
         String token = tokenAdmin();
-        Integer id = crear(token, "Albañilería", "65.00", "13.00");
+        Integer id = crear(token, "Albañilería prueba", "65.00", "13.00");
         mvc.perform(put("/api/admin/categorias/" + id)
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpoCategoria("Albañilería", "65.00", "13.00", false)))
+                        .content(cuerpoCategoria("Albañilería prueba", "65.00", "13.00", false)))
                 .andExpect(status().isOk());
         mvc.perform(put("/api/admin/categorias/" + id)
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpoCategoria("Albañilería", "95.00", "13.00", true)))
+                        .content(cuerpoCategoria("Albañilería prueba", "95.00", "13.00", true)))
                 .andExpect(status().isOk());
         String publico = cuerpo(mvc.perform(get("/api/publico/categorias")).andReturn());
-        assertThat(publico).contains("Albañilería").doesNotContain("comision");
+        assertThat(publico).contains("Albañilería prueba").doesNotContain("comision");
         List<Map<String, Object>> filas = JsonPath.read(publico, "$");
-        assertThat(filas.stream().filter(c -> "Albañilería".equals(c.get("nombre"))).findFirst()
+        assertThat(filas.stream().filter(c -> "Albañilería prueba".equals(c.get("nombre"))).findFirst()
                 .orElseThrow().get("tarifaVisita")).isEqualTo(95.0);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM admin_svc.auditoria_catalogo a

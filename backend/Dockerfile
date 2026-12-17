@@ -15,9 +15,10 @@ RUN --mount=type=cache,target=/opt/gradle-cache \
 FROM build AS pruebas
 CMD ["./gradlew", "test", "--no-daemon", "--console=plain"]
 
-FROM eclipse-temurin:21-jre AS runtime
+# Noble ofrece pg_dump 16, alineado al servidor PostGIS/PostgreSQL 16 de Compose.
+FROM eclipse-temurin:21-jre-noble AS runtime
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends curl gosu \
+RUN apt-get update && apt-get install -y --no-install-recommends curl gosu postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 fixly \
     && useradd --uid 10001 --gid fixly --no-create-home fixly \

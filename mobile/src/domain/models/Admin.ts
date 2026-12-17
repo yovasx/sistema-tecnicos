@@ -8,6 +8,7 @@ export interface ResumenAdmin {
   categoriasActivas: number;
 }
 export interface DashboardAdmin {
+  demostracionesPeriodo: number;
   generadoEn: string;
   desde: string;
   hasta: string;

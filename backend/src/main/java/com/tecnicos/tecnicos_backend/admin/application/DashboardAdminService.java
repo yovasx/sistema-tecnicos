@@ -66,6 +66,10 @@ public class DashboardAdminService {
             ORDER BY p.enviado_en NULLS LAST, u.id LIMIT 5
             """, (r, n) -> new Expediente(r.getLong("id"), r.getString("nombre"),
                 r.getObject("enviado_en", OffsetDateTime.class)));
-        return new DashboardAdmin(generado, desde, hasta, metricas, serie, solicitudes, expedientes);
+        long demos = jdbc.queryForObject("""
+            SELECT count(*) FROM orders.ordenes_servicio WHERE es_demo AND creado_en>=? AND creado_en<?
+            """, Long.class, desde.atStartOfDay(BOLIVIA).toOffsetDateTime(),
+            hasta.plusDays(1).atStartOfDay(BOLIVIA).toOffsetDateTime());
+        return new DashboardAdmin(generado, desde, hasta, metricas, serie, solicitudes, expedientes, demos);
     }
 }

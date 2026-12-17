@@ -31,6 +31,14 @@ navegación ni se usa en los flujos nuevos.
 
 ### Demostración y validación funcional
 
+Incluye diez especialidades, diecisiete cuentas en un clon limpio y sesenta
+órdenes históricas **ficticias e identificadas**, sin GPS ni cobros inventados.
+Los accesos y el guion de recuperación/seguimiento están en
+[cuentas-y-guion-demo.txt](docs/cuentas-y-guion-demo.txt).
+Administración → Reportes ofrece CSV, resumen PDF y copia privada de PostgreSQL
+con confirmación de contraseña. **La copia no incluye documentos ni fotos**:
+consulta [alcance del respaldo](docs/demo-datos-y-respaldos.md).
+
 Gestiones privadas con respuestas de coordinación, ayuda sobre el siguiente
 paso, notificaciones internas, cambio de correo local verificado en Mailpit,
 cierre global de sesiones y calificaciones con contexto y revisión.

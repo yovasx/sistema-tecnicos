@@ -56,7 +56,8 @@ class AdminControllerTest {
                     "SELECT count(*) FROM identity.perfiles_tecnico WHERE estado_validacion='pendiente'",Integer.class)))
                 .andExpect(jsonPath("$.tecnicosAprobados").value(jdbc.queryForObject(
                     "SELECT count(*) FROM identity.perfiles_tecnico WHERE estado_validacion='aprobado'",Integer.class)))
-                .andExpect(jsonPath("$.categoriasActivas").value(3));
+                .andExpect(jsonPath("$.categoriasActivas").value(jdbc.queryForObject(
+                    "SELECT count(*) FROM orders.categorias_servicio WHERE activa",Integer.class)));
     }
 
     @Test
@@ -84,7 +85,7 @@ class AdminControllerTest {
 
         String cuerpo = resultado.getResponse().getContentAsString(StandardCharsets.UTF_8);
         Object cantidad = JsonPath.read(cuerpo, "$.length()");
-        assertThat(cantidad).isEqualTo(3);
+        assertThat(cantidad).isEqualTo(10);
 
         List<Map<String, Object>> filas = JsonPath.read(cuerpo, "$");
         Map<String, Object> plomeria = filas.get(0);

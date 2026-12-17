@@ -45,4 +45,14 @@ public class BackofficeController {
             .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
             .body(csv.getBytes(StandardCharsets.UTF_8));
     }
+
+    @GetMapping(value="/reportes/ordenes.pdf", produces="application/pdf")
+    public ResponseEntity<byte[]> pdf(
+            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"resumen-ordenes.pdf\"")
+            .header("X-Content-Type-Options","nosniff")
+            .contentType(MediaType.APPLICATION_PDF).body(servicio.reportePdf(desde,hasta));
+    }
 }

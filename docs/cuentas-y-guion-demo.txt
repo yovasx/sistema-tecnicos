@@ -1,0 +1,94 @@
+FIXLY - CUENTAS Y GUION PARA DEMOSTRACION LOCAL
+=============================================
+Solo desarrollo/demo. No publicar este stack ni usar estas claves en producción.
+Contraseña inicial de TODAS las cuentas: Fixly2026!
+No se restablecen contraseñas al reiniciar ni al actualizar una base existente.
+
+ARRANQUE DESDE UN CLON NUEVO
+docker compose up -d
+Web: http://localhost:9081
+Correo local Mailpit: http://localhost:8025
+No es correo entregado a Gmail: Mailpit captura los mensajes localmente.
+Si actualizas un clon existente:
+git pull --ff-only origin main
+docker compose up -d --build
+No uses down -v: elimina tus datos.
+
+ADMINISTRACION
+admin@fixly.bo                  Andrés Rojas
+
+CLIENTES PERSONA
+maria.quispe@ejemplo.bo         María Fernanda Quispe
+jorge.mamani@ejemplo.bo         Jorge Mamani
+ana@demo.fixly.invalid          Ana Demostración
+luis@demo.fixly.invalid         Luis Demostración
+paola@demo.fixly.invalid        Paola Demostración
+recuperacion@demo.fixly.invalid Cuenta dedicada al ensayo de recuperación
+
+CLIENTES EMPRESA
+contacto@ferreteria-lapaz.bo     Ferretería La Paz S.R.L. / NIT 1234567021
+taller@demo.fixly.invalid       Taller Demostración S.R.L. / NIT ficticio 990000000101
+oficina@demo.fixly.invalid      Oficina Demostración S.R.L. / NIT ficticio 990000000102
+
+TECNICOS
+diego.vargas@ejemplo.bo         Plomería, Electricidad / Sopocachi
+lucia.fernandez@ejemplo.bo      Electricidad, Climatización / Miraflores
+raul.choque@ejemplo.bo          Climatización, Plomería / Calacoto
+carla@demo.fixly.invalid        Carpintería, Cerrajería
+miguel@demo.fixly.invalid       Pintura, Albañilería
+sofia@demo.fixly.invalid        Electrodomésticos, Redes y soporte informático
+pablo@demo.fixly.invalid        Soldadura, Plomería, Electricidad
+Los cuatro técnicos nuevos tienen cobertura DEMO de 5 km en La Paz centro.
+Son personal ficticio prehabilitado; no acreditan revisión documental real.
+Las cuentas previas mantienen sus cambios, disponibilidad y cobertura.
+
+DATOS PRECARGADOS NUEVOS
+10 categorías totales; 10 cuentas nuevas (17 en un clon limpio).
+60 órdenes históricas FICTICIAS: 45 finalizadas sin falla y 15 canceladas.
+Fechas relativas al primer arranque con esta versión, distribuidas en 28 días.
+No se regeneran cada día ni se duplican al reiniciar.
+Las descripciones llevan DEMO; los CSV y PDF identifican estos datos.
+No hay GPS, cotizaciones aceptadas, pagos ni documentos falsificados.
+Los clientes nuevos tienen equipo de ejemplo; las empresas, una sede DEMO.
+
+GUION
+1. Entra como admin; abre Resumen y selecciona 30 días.
+   El gráfico incluye un aviso con la cantidad de órdenes ficticias.
+2. Abre Catálogo y Técnicos: comprueba las nuevas especialidades.
+3. Entra como Ana o Taller: revisa historial/equipos y crea una solicitud.
+   Para probar un técnico nuevo, usa Carpintería y la cuenta Carla.
+   En el mapa elige La Paz centro/Sopocachi, dentro de la cobertura DEMO.
+4. Abre otro perfil de navegador (no solo otra pestaña) para el técnico.
+   Verifica su disponibilidad, acepta la solicitud e inicia la visita.
+   El cliente y técnico pueden chatear DENTRO de Fixly.
+5. GPS: concede permiso en el equipo del técnico y abre seguimiento del cliente.
+   Solo hay ubicación en trayecto, con consentimiento y lecturas recientes.
+   Una cuenta por sí sola NO genera movimiento.
+   Para movimiento físico necesitas un dispositivo y desplazamiento real.
+   El Compose enlaza puertos a loopback: no es accesible por LAN de forma predeterminada.
+   Un teléfono requiere preparar acceso seguro HTTPS/permisos y conectividad;
+   no basta abrir localhost desde el teléfono.
+   Alternativa de ensayo: Chrome DevTools > More tools > Sensors > Location,
+   en el navegador del técnico: cambia la ubicación mientras está en trayecto.
+   Esto es GPS EMULADO + comunicación real con el servidor, NO prueba física.
+   No uses emulación para justificar validación con usuarios reales.
+6. Recuperación: cierra sesión, entra a "¿Olvidaste tu contraseña?".
+   Usa recuperacion@demo.fixly.invalid; abre Mailpit, copia el código del mensaje,
+   verifica y elige una clave nueva. Luego inicia sesión con ella.
+   La contraseña anterior dejará de funcionar; no cambies cuentas compartidas.
+7. Admin > Reportes: descarga CSV detallado y PDF de resumen por categoría/estado.
+   Selecciona fechas que incluyan la carga demo. No son facturas ni ingresos.
+8. En Reportes, confirma contraseña administrativa y descarga el .dump.
+   Contiene datos privados: no lo envíes al repositorio ni por chat.
+   No incluye los documentos/fotos: copia también documentos_data por separado.
+   No hay restauración destructiva desde el panel.
+   Validación no destructiva del índice con un cliente PostgreSQL compatible:
+   pg_restore --list fixly-base-AAAA-MM-DD.dump
+   Prueba cualquier restauración solo en una base nueva y aislada.
+
+LIMITES
+Backup: PostgreSQL custom, un pedido por minuto, 90 s, hasta 64 MB.
+No incluye roles globales ni archivos externos; restauración con pg_restore.
+Una copia de BD no sustituye una política de respaldo ni una prueba de recuperación.
+Las semillas no editan cuentas con correo ya existente ni reemplazan datos del usuario.
+Si una cuenta demo fue modificada/desactivada previamente, respeta su estado.

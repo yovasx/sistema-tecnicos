@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import axios from 'axios';
 import {
   Auditoria,
   Disputa,
@@ -54,24 +55,49 @@ export class BackofficeApiRepository implements BackofficeRepository {
     return this.get<PaginaAdmin<NotificacionSistema>>(`/api/admin/notificaciones?pagina=${pagina}${filtro}`);
   }
 
-  async descargarReporte(desde: string, hasta: string): Promise<void> {
+  async descargarReporte(desde: string, hasta: string, formato: 'csv' | 'pdf' = 'csv'): Promise<void> {
     if (Platform.OS !== 'web') {
       throw new Error('La descarga de reportes está disponible en el backoffice web.');
     }
     let blob: Blob;
     try {
-      const respuesta = await apiClient.get<Blob>('/api/admin/reportes/ordenes.csv', {
+      const respuesta = await apiClient.get<Blob>(`/api/admin/reportes/ordenes.${formato}`, {
         params: { desde, hasta },
         responseType: 'blob',
       });
       blob = respuesta.data;
     } catch (e) {
-      throw traducirError(e);
+      throw await this.errorDescarga(e);
     }
+    this.guardar(blob, `ordenes-${desde}-${hasta}.${formato}`);
+  }
+
+  async descargarRespaldo(passwordAdmin: string): Promise<void> {
+    if (Platform.OS !== 'web') throw new Error('Los respaldos se descargan desde el backoffice web.');
+    try {
+      const respuesta = await apiClient.post<Blob>('/api/admin/respaldos', { passwordAdmin }, {
+        responseType: 'blob', timeout: 110000,
+      });
+      this.guardar(respuesta.data, `fixly-base-${new Date().toISOString().slice(0, 10)}.dump`);
+    } catch (e) {
+      throw await this.errorDescarga(e);
+    }
+  }
+
+  private async errorDescarga(error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await error.response.data.text());
+      } catch { /* Conserva el error genérico si la respuesta no contiene JSON. */ }
+    }
+    return traducirError(error);
+  }
+
+  private guardar(blob: Blob, nombre: string) {
     const url = URL.createObjectURL(blob);
     const enlace = document.createElement('a');
     enlace.href = url;
-    enlace.download = `ordenes-${desde}-${hasta}.csv`;
+    enlace.download = nombre;
     document.body.appendChild(enlace);
     enlace.click();
     enlace.remove();
